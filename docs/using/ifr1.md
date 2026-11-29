@@ -35,10 +35,10 @@ one in a browser and print it on A4 in landscape (on Letter, scaled to fit the p
    nothing outside FMS1 and FMS2, as MobiFlight reports them only there). 11.3.1.5 is a beta, and
    `MobiFlight-Setup.exe` installs the latest release, 11.3.1, also when downloaded from the beta's page on
    GitHub. For the beta, switch on Beta Versions (Receive beta version updates) in MobiFlight's Extras,
-   Settings, then choose Help, Check for update; or run `MobiFlight-Installer.exe /install 11.3.1.5 /beta`
-   in the folder MobiFlight is installed in, `%LOCALAPPDATA%\MobiFlight\MobiFlight Connector`. Every command
-   goes through MobiFlight's WASM module in the sim's Community folder: when MobiFlight offers it, choose
-   Install Now with the sim closed.
+   Settings, then choose Help, Check for update; or run `.\MobiFlight-Installer.exe /install 11.3.1.5 /beta`
+   in a terminal (cmd or PowerShell) in the folder MobiFlight is installed in,
+   `%LOCALAPPDATA%\MobiFlight\MobiFlight Connector`. Every command goes through MobiFlight's WASM module in
+   the sim's Community folder: when MobiFlight offers it, choose Install Now with the sim closed.
 2. Quit Octavi's own plugin and keep it from starting with the sim. Only one program can open the IFR-1 at a
    time: with the plugin or Octavi's configuration tool running, MobiFlight sees no input.
 3. Plug in the IFR-1 and open the downloaded profile in MobiFlight (File, Open). MobiFlight binds it to the
