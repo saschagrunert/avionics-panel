@@ -3,8 +3,8 @@
 The [ready profiles](mapping.md#generated-profiles) also come for the Octavi IFR-1, a desktop knob and key
 box with eight modes, in place of the panel. Each IFR-1 profile sends what the panel's profile of the same
 name sends, so a fix to a panel profile reaches its IFR-1 profile too. They are for MSFS 2024 with MobiFlight
-11.3 or newer on Windows (11.3.1.5 or newer for the keys on the right outside FMS1 and FMS2). They are not
-yet tried on the device; the Black Square Bonanza, COWS DA40 and Carenado C182T will be tried first
+11.3 or newer on Windows (11.3.1.5 or newer, a beta, for the keys on the right outside FMS1 and FMS2). They
+are not yet tried on the device; the Black Square Bonanza, COWS DA40 and Carenado C182T will be tried first
 ([To check on the device](#to-check-on-the-device)).
 
 ## Downloads
@@ -32,9 +32,11 @@ one in a browser and print it on A4 in landscape (on Letter, scaled to fit the p
 ## Setting up
 
 1. Install MobiFlight 11.3 or newer (the profiles are made for 11.3.1.5; before it, D→, MENU, CLR and ENT do
-   nothing outside FMS1 and FMS2, as MobiFlight reports them only there). Every command goes through
-   MobiFlight's WASM module in the sim's Community folder: when MobiFlight offers it, choose Install Now with
-   the sim closed.
+   nothing outside FMS1 and FMS2, as MobiFlight reports them only there). 11.3.1.5 is a beta: MobiFlight's
+   latest release is 11.3.1, and it updates to a beta only with Beta Versions (Receive beta version updates)
+   switched on in its settings, under General; or install the beta from MobiFlight's releases on GitHub,
+   where it is marked Pre-release. Every command goes through MobiFlight's WASM module in the sim's Community
+   folder: when MobiFlight offers it, choose Install Now with the sim closed.
 2. Quit Octavi's own plugin and keep it from starting with the sim. Only one program can open the IFR-1 at a
    time: with the plugin or Octavi's configuration tool running, MobiFlight sees no input.
 3. Plug in the IFR-1 and open the downloaded profile in MobiFlight (File, Open). MobiFlight binds it to the
@@ -53,6 +55,11 @@ If the frequency does not step:
 - The IFR-1 was not plugged in when the project opened: plug it in and open the project again.
 - MobiFlight shows the IFR-1 as missing: bind it in Extras, Controller Bindings. MobiFlight takes an IFR-1 that
   names itself "Octavi" as well as "IFR1", but binds a project by the name and GUID it carries.
+
+If D→, MENU, CLR and ENT work in FMS1 and FMS2 but do nothing in the other modes, MobiFlight is older than
+11.3.1.5 (step 1): its latest release, 11.3.1, reports those keys in FMS1 and FMS2 only. To tell, edit the
+profile's item `COM1_DCT` in MobiFlight: before 11.3.1.5 its list of the IFR-1's inputs has no
+`Button_COM1_DCT`.
 
 The AP keys' lights are meant to show the autopilot's modes in every mode of the IFR-1, from the sim's
 autopilot flags ([To check on the device](#to-check-on-the-device)). The flash of the mode key in shift is
