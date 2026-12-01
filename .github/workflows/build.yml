@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       # build.sh puts the locked nixpkgs on NIX_PATH itself
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       # The Nix store, keyed on flake.lock and nix/*.nix. A new key restores the latest store and adds what is
       # missing. Only main saves, and purges the caches of earlier keys; pull requests restore. zizmor's
       # cache-poisoning audit flags this step for the release trigger. The ignore is for this step alone, on a
