@@ -857,6 +857,8 @@ def entry(button, used):
     """The table entry of an IFR-1 button from its Uses ({use: Use}), or None where it sends nothing"""
     sent = {use: u.entry for use, u in used.items()}
     name = mode(button)
+    if sent.get("bezel") is not None and (is_modifier(button) or is_ring(button)):
+        raise ValueError(f"{button}: a bezel key goes only with a key, not with ⇆ or a ring")
     if is_modifier(button):
         if sent.get("hold") is not None:
             raise ValueError(f"{button}: a modifier has no hold, as a detent that comes with its press would send it")
