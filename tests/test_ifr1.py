@@ -1287,6 +1287,9 @@ def test_a_bezel_key_goes_only_with_one_hold():
         ifr1.entry("Button_FMS1_MENU", {"key": menu, "hold": hold, "long_hold": talk, "bezel": gtn_key})  # longer
     assert ifr1.entry("Button_FMS1_MENU", {"key": menu, "hold": hold, "bezel": gtn_key})["press"].endswith(
         "2 (>K:GPS_MENU_BUTTON)")                                                    # one hold: the key-down
+    for button in ("Button_FMS1_TOG", "Button_FMS1_OI"):                            # not on ⇆ or a ring
+        with pytest.raises(ValueError, match="bezel"):
+            ifr1.entry(button, {"tap": menu, "turn": menu, "bezel": gtn_key})
 
 
 def test_the_bonanzas_sheet_says_what_the_merged_keys_do():
