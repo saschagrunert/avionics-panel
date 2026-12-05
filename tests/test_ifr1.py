@@ -93,13 +93,29 @@ def sent_by(p, button, use):
         return press(state, entry, default=1)
     out = press(state, entry, default=1)
     event = {"key": "release", "tap": "release", "hold": "long" if {"long", "hold"} <= set(entry) else "hold",
-             "long_hold": "hold"}[use]
+             "long_hold": "hold", "bezel": "release"}[use]
     if event not in entry:
         return None
     out += press(state, entry, event, default=1)
     if use == "hold" and "_Again" in entry.get("hold", ""):                # a hold of two steps: let go after it
         out += press(state, entry, "release", default=1)
     return out
+
+
+def bezel_press(p, button):
+    """What a key's press sends after its flag for the GTN key it holds down as long as it is held (a bezel use:
+    its own flag, then the key-down), "" for a key with none"""
+    bezel = p.USES[button].get("bezel")
+    if bezel is None or bezel.entry is None:
+        return ""
+    return f" 1 (>L:{ifr1._key_down(button)}_Bezel) {bezel.entry['press']}"
+
+
+def bezel_events(p, button):
+    """The events of a key's bezel use (its GTN key's down and up), which a press and any release send beside its
+    other uses"""
+    bezel = p.USES[button].get("bezel")
+    return [] if bezel is None or bezel.entry is None else press({}, ifr1.tapped(bezel.entry), default=1)
 
 
 @FAMILY
@@ -134,9 +150,17 @@ def test_every_use_sends_its_panel_sources_code(key):
             want = press({}, ifr1.tapped(u.entry), default=1)
             if use == "hold" and "_Again" in p.DEVICE[button].get("hold", ""):                  # two steps, apart
                 want = press({}, u.entry, default=1) + press({}, u.entry, "release", default=1)
-            if isinstance(u.entry, dict) and set(u.entry) == {"press", "release"} and use == "key":
+            if isinstance(u.entry, dict) and set(u.entry) == {"press", "release"} and use in ("key", "bezel"):
                 want = press({}, u.entry, default=1) + press({}, u.entry, "release", default=1)   # a GTN key-up
-            assert sent_by(p, button, use) == want, (button, use)
+            got = sent_by(p, button, use)
+            if use != "bezel" and (bezel := bezel_events(p, button)):
+                # a key that holds a GTN key down sends its down on press and its up on any release, beside the use
+                # (a hold here is not let go: test_a_key_held_sends_its_hold_at_once_and_nothing_when_let_go)
+                assert got[0] == bezel[0] and (use == "hold" or bezel[1] in got), (button, use)
+                got = [e for e in got if e not in bezel]
+            elif use == "bezel":
+                got = [e for e in got if e in want]
+            assert got == want, (button, use)
 
 
 # the rows every profile takes from the panel alike: (IFR-1 button, use) -> (device, panel button)
@@ -313,7 +337,8 @@ def test_the_ifr1_keeps_its_state_apart_from_the_panels(key):
             if isinstance(u.source, ifr1.Panel) and u.entry is not None:
                 code = code.replace(ifr1.tapped(u.entry), "")
             elif isinstance(u.source, ifr1.Own) and u.source in EXTRA[key].values():   # the aircraft's own state
-                code = code.replace(u.entry, "")
+                for part in (u.entry.values() if isinstance(u.entry, dict) else (u.entry,)):
+                    code = code.replace(part, "")
         for name in re.findall(r"\(>L:([A-Za-z0-9_]+)\)", code):
             ok = ("AvionicsPanel_Squawk_Kept", "AvionicsPanel_Squawk")          # and VNV's own (parts.follow)
             assert name.startswith(("AvPanelIFR1_", "AvPanel_VNV")) or name in ok, (button, name)
@@ -638,7 +663,8 @@ def test_a_key_held_sends_its_hold_at_once_and_nothing_when_let_go(key):
         state, down = {}, f"L:{ifr1._key_down(button)}"
         press(state, entry)
         press(state, entry, "hold", default=1)
-        assert state[down] == 0 and press(state, entry, "release", default=1) == [], button
+        let_go = bezel_events(PROFILES[key], button)[1:]          # a GTN key held down with it: its key-up alone
+        assert state[down] == 0 and press(state, entry, "release", default=1) == let_go, button
 
 
 @pytest.mark.parametrize("com", (1, 2))
@@ -775,7 +801,7 @@ def test_a_held_key_sends_its_amber_function_and_ap_and_nav_send_on_press(key):
             # the tap on the release only, once the key went down in this mode (a press of its own)
             down = f"AvPanelIFR1_{button.removeprefix('Button_')}"
             hold = entry["long"] if "long" in entry else entry["hold"]     # ⇆ of COM1 and COM2 when let go
-            assert entry["press"] == f"1 (>L:{down})", button
+            assert entry["press"] == f"1 (>L:{down}){bezel_press(p, button)}", button
             assert ifr1.tapped(family.DEVICE[device][amber]) in hold, button
             if plain is not None:
                 assert ifr1.tapped(plain) in entry["release"], button
@@ -784,7 +810,9 @@ def test_a_held_key_sends_its_amber_function_and_ap_and_nav_send_on_press(key):
             assert hold.startswith(f"{ifr1._went_down(button)} if{{"), button
             assert hold.endswith((f" }} 0 (>L:{down})", f" 0 (>L:{down}) }}")), button      # let go, if its own
             assert entry["release"].startswith(f"{ifr1._is_down(button)} if{{"), button
-            assert entry["release"].endswith(f" }} 0 (>L:{down})"), button
+            bezel = p.USES[button].get("bezel")
+            up = f" (L:{down}_Bezel, Bool) if{{ {bezel.entry['release']} }} 0 (>L:{down}_Bezel)" if bezel else ""
+            assert entry["release"].endswith(f" }} 0 (>L:{down}){up}"), button
         else:
             assert entry == plain, button
     for button in ("Button_AP_AP", "Button_AP_NAV", "Button_AP_HDG"):         # but where it has a hold (VS, GPSS)
@@ -1224,9 +1252,47 @@ def test_the_bonanzas_holds_in_fms1_and_fms2_run_as_the_cockpit():
     assert press(state, device["Button_FMS2_VNAV"], "release") == [("L:var_dmeMode", 1)]   # a tap: the DME
 
 
+def test_bonanza_menu_holds_the_gtn_750s_home_down_as_long_as_it_is_held():
+    # TDS's GTN takes no MENU key, and times its HOME itself (a tap its HOME page, 2 s the map): FMS1's MENU sends
+    # HOME's key-down on press and its key-up on any release, beside its tap and hold for the other navigators
+    device = PROFILES["black-square-bonanza"].DEVICE
+    menu = [("H:AS530_MENU_Push", None), ("H:GTN750_MENU", None), ("H:KLN90B_ALT_Push", None)]
+    for button in ("Button_FMS1_MENU", "Button_COM1_MENU", "Button_AP_MENU"):     # and the keys on the right
+        state, entry = {}, device[button]
+        assert press(state, entry) == [("K:GPS_MENU_BUTTON", 2)], button
+        assert press(state, entry, "release") == [*menu, ("K:GPS_MENU_BUTTON", 4)], button
+        assert press(state, entry) == [("K:GPS_MENU_BUTTON", 2)], button
+        assert press(state, entry, "hold") == [("H:KLN90B_ApprArm_Push", None)], button
+        assert press(state, entry, "release") == [("K:GPS_MENU_BUTTON", 4)], button        # the GTN's long press
+    # let go after a change of mode: the key-up still, from a key that shares FMS1's flag, so HOME is not left down
+    state = {}
+    press(state, device["Button_FMS1_MENU"])
+    press(state, device["Button_UNSHIFT_SW"])
+    assert press(state, device["Button_COM1_MENU"], "release") == [("K:GPS_MENU_BUTTON", 4)]
+    # FMS2's MENU and the GTN profile's (its GTN's volume up) are as they were
+    assert "GPS_MENU_BUTTON" not in str(device["Button_FMS2_MENU"]) and "bezel" not in BONANZA.USES["Button_FMS2_MENU"]
+    assert PROFILES["gtn"].DEVICE["Button_FMS1_MENU"] == "4 (>K:GPS_BUTTON2)"
+
+
+def test_a_bezel_key_goes_only_with_one_hold():
+    gtn_key = ifr1.Use(None, {"press": "2 (>K:GPS_MENU_BUTTON)", "release": "4 (>K:GPS_MENU_BUTTON)"}, None)
+    menu = ifr1.Use(None, "(>H:GTN750_MENU)", None)
+    with pytest.raises(ValueError, match="bezel"):
+        ifr1.entry("Button_FMS1_MENU", {"key": menu, "bezel": gtn_key})              # no hold to go with
+    two_steps = ifr1.Use(None, {"press": "(>K:AP_VS_ON)", "release": "(>K:AP_VS_VAR_SET_ENGLISH)"}, None)
+    with pytest.raises(ValueError, match="bezel"):
+        ifr1.entry("Button_FMS1_MENU", {"key": menu, "hold": two_steps, "bezel": gtn_key})   # a hold of two steps
+    hold, talk = ifr1.Use(None, "(>H:KLN90B_ApprArm_Push)", None), ifr1.Use(None, "(>K:PILOT_TRANSMITTER_SET)", None)
+    with pytest.raises(ValueError, match="bezel"):
+        ifr1.entry("Button_FMS1_MENU", {"key": menu, "hold": hold, "long_hold": talk, "bezel": gtn_key})  # longer
+    assert ifr1.entry("Button_FMS1_MENU", {"key": menu, "hold": hold, "bezel": gtn_key})["press"].endswith(
+        "2 (>K:GPS_MENU_BUTTON)")                                                    # one hold: the key-down
+
+
 def test_the_bonanzas_sheet_says_what_the_merged_keys_do():
     sheet = said("black-square-bonanza")
-    assert sheet["MENU"][1:] == ["FMS1: tap: MENU (KLN 90B: ALT); hold: MD41 APR ARM (unit 1)",
+    assert sheet["MENU"][1:] == ["FMS1: tap: MENU (KLN 90B: ALT); hold: MD41 APR ARM (unit 1); as long as held: "
+                                 "GTN 750 HOME (held 2 s: the map)",
                                  "FMS2: tap: MENU; hold: KFC 150 self-test, autopilot off only", OTHER_MODES]
     assert sheet["CLR"][1] == "FMS1: tap: EDM 800 STEP; hold: long press"
     assert "FMS1 VNAV: to waypoint: sets VS, VS ENG" in sheet["B_ALT"]
@@ -1411,7 +1477,8 @@ def test_the_button_for_a_change_of_mode_lets_go_of_every_held_key_of_the_profil
     want.append(f"0 (>L:{ifr1.SQUAWK_DIGIT})")                      # the squawk entry back at digit 1
     assert clear == " ".join(want) and len(clear.encode()) < 1000
     for button in held:
-        assert p.DEVICE[button]["press"] == f"{ifr1._key_mark(button)} (>L:{ifr1._key_down(button)})", button
+        assert p.DEVICE[button]["press"] == (f"{ifr1._key_mark(button)} (>L:{ifr1._key_down(button)})"
+                                             f"{bezel_press(p, button)}"), button
 
 
 @pytest.mark.parametrize(("key", "button"), [("g1000", "NAV1_TOG"), ("gns", "NAV2^_TOG"), ("cows-da40", "FMS2_CDI"),
@@ -1446,7 +1513,8 @@ def test_the_keys_on_the_right_do_in_every_other_mode_what_they_do_in_fms1_or_fm
             # the same, but the number its press sets in the variable they share, which its hold tests
             mark, down = ifr1._key_mark(button), ifr1._key_down(button)
             assert ifr1._key_mark(fms) == 1 and mark > 1 and down == ifr1._key_down(fms)
-            assert entry["press"] == f"{mark} (>L:{down})" and theirs["press"] == f"1 (>L:{down})"
+            bezel = bezel_press(p, fms)                       # a GTN key held down: the same key, the same unit
+            assert entry["press"] == f"{mark} (>L:{down}){bezel}" and theirs["press"] == f"1 (>L:{down}){bezel}"
             assert entry["release"] == theirs["release"]
             test = ifr1._is_down(fms)
             assert entry["hold"] == theirs["hold"].replace(f"{test} 1 ==", f"{test} {mark} ==")

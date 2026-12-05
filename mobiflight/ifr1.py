@@ -21,12 +21,15 @@ these rules over it:
 - A key with a hold (an amber function of AMBER of its panel key, HOLDS, MODE's cabin light, HDG's sync of the bug, the
   profile's EXTRA, or VNV on the AP knob's push) sends its hold at once when held HOLD_MS, while still down, and its
   plain function on a tap, on its release; every other key sends on press as the panel's does, a key of TDS's GTN its
-  key-up on release. ⇆ in COM1 and COM2 sends its hold, the panel's COM 1 or COM 2 audio, when let go after HOLD_MS,
-  and a longer one, its MIC 1 or MIC 2 (TALK), at once after TALK_MS. A hold of two steps (the KAP 140's VNV) sends its
-  first at once and its second when let go after it.
+  key-up on release. A key with a hold may also hold a key of TDS's GTN down as long as it is held (a bezel use: its
+  key-down on press, its key-up on any release, after a hold too), so the GTN tells its own tap from its long press.
+  ⇆ in COM1 and COM2 sends its hold, the panel's COM 1 or COM 2 audio, when let go after HOLD_MS, and a longer one,
+  its MIC 1 or MIC 2 (TALK), at once after TALK_MS. A hold of two steps (the KAP 140's VNV) sends its first at once
+  and its second when let go after it.
 - MobiFlight sends a release to the button of the mode the IFR-1 is in by then, and Button_UNSHIFT_SW on every change
   of mode and on leaving shift. That button lets go of every ⇆ and every key with a hold (clear()), so one let go,
-  or still held, after a change of mode sends nothing, and a GTN key sends its key-up only from a button of the key
+  or still held, after a change of mode sends nothing (but the key-up of a GTN key it holds down: a bezel use, as
+  below), and a GTN key sends its key-up only from a button of the key
   that sent its key-down (the same, or a key on the right that shares its L: variable), so to no other unit.
   Button_SHIFT_SW, on entering shift, lets go of ⇆ in the modes with a shift (clear(shifting=True)), whose release
   reaches the shifted button, so a hold of COM1 or COM2 sends nothing in HDG or BARO.
@@ -400,8 +403,9 @@ def uses(key):
     """{IFR-1 button: {use: source}} for the profile of this key. A use is "turn" (a detent), "held" (a detent with
     ⇆ held), "key" (a key's press, or its tap where it has a hold), "hold" (a key held HOLD_MS, sent while still
     down; for ⇆ of COM1 and COM2 sent when let go after HOLD_MS), "long_hold" (⇆ of COM1 and COM2 held TALK_MS, sent
-    at once, its release then sending nothing), "tap" (⇆ as a modifier, let go at once); a source is a Panel button,
-    an Own code, a Plus of both, a Panel button Times over, or None for nothing."""
+    at once, its release then sending nothing), "tap" (⇆ as a modifier, let go at once), "bezel" (a key of TDS's GTN,
+    {"press": key-down, "release": key-up}, held as long as a key with a hold is, beside its tap and hold: entry()); a
+    source is a Panel button, an Own code, a Plus of both, a Panel button Times over, or None for nothing."""
     family = FAMILIES[key]
     table = profile.tables(family)
     autopilot = _part(family, "autopilot")
@@ -498,6 +502,9 @@ def _codes(navigators, button, kind):
     return " ".join(tapped(n.DEVICE[1][button]) for n in navigators if kind in n.KEY and button in n.DEVICE[1])
 
 
+# TDS's GTN 750's HOME, held as long as FMS1's MENU (bonanza_extra()): its key-down and key-up, as the panel's HOME
+# sends them to it (gtn._bezel())
+_TDS_GTN750_HOME = next(n for n in black_square_bonanza.UNIT1_NAVIGATORS if "-tds" in n.KEY).DEVICE[1]["HOME"]
 # the KFC 150's self-test (its TEST, the guide's counter), only with the autopilot off: a test in flight would disturb
 # the engaged autopilot
 _SELF_TEST = black_square_bonanza.SELF_TEST
@@ -539,7 +546,11 @@ def bonanza_extra():
     go; held HOLD_MS, a long press, sent at once, as the panel's SHIFT, UP and SHIFT, DN hold them. TDS's GTN 750 takes
     neither key from outside (the GNS 530's and PMS50's CLR and ENT give way, and MAP, CLR's amber). FMS1's VNAV is the
     vertical speed calculator (the panel's VNV, as the AP knob's push held), as the GNS 530's VNAV page is seldom used
-    and TDS's GTN takes no VNAV key; it sends on press. The GTN volume keys are gone (seldom used): the volume is the
+    and TDS's GTN takes no VNAV key; it sends on press. FMS1's MENU also holds TDS's GTN 750's HOME down as long as it
+    is held (a bezel use, entry()), as TDS's GTN takes no MENU key (its Menu is on the touchscreen) and names its HOME
+    GPS_MENU_BUTTON: the GTN times the press itself, a tap its HOME page, 2 s its long press, back to the map (its
+    behaviour's SHORT_CLICK_CODE and LONG_CLICK_CODE); MENU's tap for the GNS 530, PMS50's GTN and the KLN 90B and
+    its NRST hold (the MD41's APR ARM) stay as they are. The GTN volume keys are gone (seldom used): the volume is the
     outer ring's with ⇆ held. That ring is the GNS's map range, as the inner ring is, and the GTN's volume knob (TDS's
     and PMS50's, as TDS_HELD_OUTER has it for TDS's GTN), and in FMS1 the KLN 90B's left outer knob: the panel's RANGE
     knob sends the COM volume beside each GTN's, which the GNS takes, so the outer ring sends each navigator's own. ⇆ in
@@ -586,6 +597,7 @@ def bonanza_extra():
         ("Button_FMS1_ENT", "key"): Own("EDM 800 LEAN FIND", edm["R"]["release"]),
         ("Button_FMS1_ENT", "hold"): Own("long press", edm["R"]["long"]),
         ("Button_FMS1_VNAV", "key"): Panel(1, "VNV"),
+        ("Button_FMS1_MENU", "bezel"): Own("GTN 750 HOME (held 2 s: the map)", _TDS_GTN750_HOME),
         ("Button_FMS2_VNAV", "key"): Panel(1, "LVL"),
         ("Button_FMS2_VNAV", "hold"): Own("air conditioner and blower on or off", _AIR_CONDITIONER),
         ("Button_FMS2_MENU", "hold"): Own("KFC 150 self-test, autopilot off only", _SELF_TEST),
@@ -853,6 +865,9 @@ def entry(button, used):
         turn_code = tapped(sent.get("turn"))
         return knob(name, turn_code, tapped(sent.get("held"))) if name in MODIFIED else turn_code
     plain, hold, longer = holds(used)
+    bezel = sent.get("bezel")
+    if bezel is not None and (hold is None or longer is not None or set(bezel) != {"press", "release"}):
+        raise ValueError(f"{button}: a bezel key goes only with a key that has one hold: {bezel!r}")
     if hold is not None:          # a tap on its release, a hold at once, each only if the key went down here
         down, mark, mine = _key_down(button), _key_mark(button), _went_down(button)
 
@@ -870,6 +885,8 @@ def entry(button, used):
             return end(code)
         two = used["hold"].entry if "hold" in used else None
         if longer is None and isinstance(two, dict) and set(two) == {"press", "release"}:
+            if bezel is not None:
+                raise ValueError(f"{button}: a bezel key goes only with a hold of one step: {bezel!r}")
             # a hold of two steps (the KAP 140's VNV: VS and the rate, then the rate again a frame
             # later, once the autopilot is in VS): the first at once, the second as the key is let go after it, on
             # any release (MobiFlight may take a release just past HOLD_MS for a long one before its hold's timer
@@ -879,6 +896,15 @@ def entry(button, used):
             return {"press": lset(down, mark),
                     "release": f"{end(plain)} (L:{again}, Bool) if{{ {two['release']} }} {lset(again, 0)}",
                     "hold": at_hold(f"{two['press']} {lset(again, 1)}")}
+        if longer is None and bezel is not None:
+            # and a key of TDS's GTN held as long as the key (HOME, whose long press the GTN times itself): its key-down
+            # on press, its key-up on any release, after the hold too, by a flag of its own, as the hold lets go of the
+            # key's. Its key-up only from a button that shares the key's flag (_key_down()), as a GTN key's without a
+            # hold (below), and clear() leaves the flag alone likewise.
+            gtn = f"{down}_Bezel"
+            return {"press": f"{lset(down, mark)} {lset(gtn, 1)} {bezel['press']}",
+                    "release": f"{end(plain)} (L:{gtn}, Bool) if{{ {bezel['release']} }} {lset(gtn, 0)}",
+                    "hold": at_hold(hold)}
         if longer is None:
             return {"press": lset(down, mark), "release": end(plain), "hold": at_hold(hold)}
         # ⇆ of COM1 and COM2: the hold when let go after HOLD_MS, the longer hold at once after TALK_MS
@@ -915,8 +941,9 @@ def build(key, vfr=None):
                 if ring_button in device:
                     device[ring_button] = device[ring_button].removesuffix(f" {lset(_var(mode(button), True), 1)}")
         key_name = button.removeprefix("Button_")
-        # a key with a hold; not a key on the right in another mode, whose FMS key's L: variable is let go of already
-        if isinstance(sent, dict) and sent.get("press") == lset(_down(key_name), 1):
+        # a key with a hold, whose press sets its flag first (then a bezel key's down, if any); not a key on the right
+        # in another mode, whose FMS key's L: variable is let go of already, and not a GTN key without a hold (no hold)
+        if isinstance(sent, dict) and "hold" in sent and sent["press"].startswith(lset(_down(key_name), 1)):
             held_keys.append(key_name)
             if f"{_down(key_name)}_Again" in sent.get("hold", ""):                     # and a second step
                 held_keys.append(f"{key_name}_Again")
