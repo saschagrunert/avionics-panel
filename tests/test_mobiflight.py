@@ -11,7 +11,7 @@ import buttonmap as BM
 import pytest
 
 from mobiflight import __main__ as cli
-from mobiflight import families, ifr1, profile
+from mobiflight import families, profile
 from mobiflight.families import (
     ALONE_DISTANCES,
     AUTOPILOTS,
@@ -122,19 +122,10 @@ def test_every_path_finds_a_branch_that_leaves_the_stack_unbalanced():
 def unit(variable):
     """The unit a variable is read in: degrees for a heading or course, millibars for the altimeter's setting, inHg
     for the one the COWS DA40's standby is set from, feet for an altitude, knots for the ground speed, nmiles for
-    the GPS's distance, number for an index, the G1000's CDI source, a dimmer, a selector, a valve, a pump's switch
-    or an L: variable's distance, feet per minute for a rate, enum for a state, bool for a flag (an autopilot's
-    mode, as AUTOPILOT HEADING LOCK, which the IFR-1's lights read, or the IFR-1's own state, as a key that is
-    down, but its squawk digit, its AP rings' window and the keys on the right's shared flags, numbers)"""
+    the GPS's distance, number for an index, the G1000's CDI source, a dimmer, a selector or an L: variable's
+    distance, feet per minute for a rate, enum for a state, bool for a flag (an autopilot's mode, as AUTOPILOT
+    HEADING LOCK)"""
     if variable.startswith("AUTOPILOT ") and variable.endswith((" LOCK", " HOLD")):
-        return "bool"
-    if variable == f"L:{ifr1.SQUAWK_DIGIT}":
-        return "number"                                  # the IFR-1's squawk digit selected, 0 to 3
-    if variable in (f"L:{ifr1.AP_WINDOW}", f"L:{ifr1.AP_MODE}"):
-        return "number"                                  # the sim's time the AP rings' window closes at; a mode
-    if variable in {f"L:{ifr1._key_down(b)}" for b in ifr1.BUTTONS if ifr1._shared(b)}:
-        return "number"                                  # the button a key on the right went down on (ifr1._key_mark)
-    if ifr1.STATE in variable:
         return "bool"
     if re.search(r"HEADING|OBS|RADIAL|NAV LOCALIZER", variable):
         return "degrees"
@@ -161,8 +152,7 @@ def unit(variable):
     if variable.endswith("Required_VS"):
         return "feet per minute"
     if variable.endswith(("SELECTED", "PFD_CDI_Source", "LightingKnob", "dmeMode", "RadarTilt", "DistanceNM",
-                          "RNAV_DME", "AvionicsPanel_Baro", "AvionicsPanel_Standby_Baro", "KOHLSMAN SETTING HG:2",
-                          "oxygenOn", "Switch_Pump_1")):
+                          "RNAV_DME", "AvionicsPanel_Baro", "AvionicsPanel_Standby_Baro", "KOHLSMAN SETTING HG:2")):
         return "number"
     return "enum" if variable.endswith("STATE") else "bool"
 
@@ -325,13 +315,11 @@ def radios(code):
 
 
 def test_every_key_event_is_one_the_sdk_lists():
-    # tests/key_events.txt holds the key events checked against the SDK's lists; the tables and the IFR-1's profiles
-    # send those and only those, so a misspelt event, which the simulator would drop without a word, fails here
+    # tests/key_events.txt holds the key events checked against the SDK's lists; the tables send those and only
+    # those, so a misspelt event, which the simulator would drop without a word, fails here
     with open(os.path.join(ROOT, "tests", "key_events.txt"), encoding="utf-8") as f:
         checked = {line.strip() for line in f if line.strip() and not line.startswith("#")}
     sent = {name for key in TABLES for *_, code in codes(key) for name in re.findall(r"\(>K:(?:2:)?([^)]*)\)", code)}
-    sent |= {name for key in FAMILIES for entry in ifr1.build(key).DEVICE.values()
-             for code in profile.actions(entry).values() for name in re.findall(r"\(>K:(?:2:)?([^)]*)\)", code)}
     assert sent - checked == set(), "not checked against the SDK: add them to tests/key_events.txt once found there"
     assert checked - sent == set(), "sent no more: take them out of tests/key_events.txt"
 
@@ -346,8 +334,7 @@ _BLACK_SQUARE = "Black Square's Bonanza guide, or a project the Bonanza is flown
 SOURCES = {
     "A:": "the simulator's simulation variables (the SDK's lists)",
     "E:": "the simulator's environment variables (the SDK's list)",
-    **dict.fromkeys(("B:LIGHTING_", "B:FUEL_PUMP_", "B:DEICE_"),
-                    "the simulator's input events, as projects the aircraft are flown with use them"),
+    "B:LIGHTING_": "the simulator's input events, as projects the aircraft are flown with use them",
     "H:AS1000_": _WT_G1000,
     "L:PFD_CDI_Source": _WT_G1000,
     "H:AS3X_Touch_": "Working Title's G3X Touch (its H Event List)",
@@ -360,8 +347,7 @@ SOURCES = {
     "L:TDSGTNXI_": "TDS's GTNXi manual (Reading specific TDS GTNXi Data)",
     "L:WTAP_": "Working Title's VNAV (sdk/autopilot/vnav/VNavEvents.ts)",
     **dict.fromkeys(("H:KLN90B_", "H:kas297b_", "H:bksq_", "H:adf_", "H:TRANSPONDER_Push_", "L:var_", "L:bksq_",
-                     "L:OatMapCompassLightButton_", "L:TipTankTransferSwitch_"), _BLACK_SQUARE),
-    "L:XFER_SWITCH": "the project the COWS DA40 is flown with",
+                     "L:OatMapCompassLightButton_"), _BLACK_SQUARE),
     "L:KOHLSMAN SETTING HG:2": "the COWS DA40's standby altimeter (its knob's code in the aircraft)",
 }
 
@@ -394,12 +380,6 @@ def test_every_other_input_is_one_its_source_names():
         assert under == next((v for p, v in SOURCES.items() if name.startswith(p)), None), (name, under)
     checked = set(checked)
     used = {name for key in TABLES for *_, code in codes(key) for name in re.findall(r"\(>?([AEHLB]:[^),]+)", code)}
-    # and the IFR-1's (ifr1.py), but for its own state (ifr1.STATE, named by its buttons)
-    used |= {name for key in FAMILIES for entry in ifr1.build(key).DEVICE.values()
-             for code in profile.actions(entry).values() for name in re.findall(r"\(>?([AEHLB]:[^),]+)", code)
-             if not name.startswith(f"L:{ifr1.STATE}")}
-    used |= {name for key in FAMILIES for read in ifr1.build(key).LEDS.values()          # what its AP lights read
-             for name in re.findall(r"\(>?([AEHLB]:[^),]+)", read) if not name.startswith(f"L:{ifr1.STATE}")}
     assert used - checked == set(), "not checked against its source: add them to tests/inputs.txt once found there"
     assert checked - used == set(), "used no more: take them out of tests/inputs.txt"
 
@@ -1034,7 +1014,7 @@ TOGGLED_STD = sorted(key for key in FAMILIES if FAMILIES[key].DEVICE[1]["BARO_ST
 def test_std_names_the_altimeter():
     # BAROMETRIC_STD_PRESSURE takes the index of the altimeter (the SDK): the first one; the G3X Touch sends it
     # alone, the Bendix/King cockpits as STD_TOGGLE does (below), the Bonanza to both its altimeters
-    # (tests/test_ifr1.py, test_bonanza_baro_steps_and_restores_both_altimeters)
+    # (the ifr1-mobiflight repository's test_bonanza_baro_steps_and_restores_both_altimeters)
     assert TOGGLED_STD == ["gns", "gtn"]
     assert run(FAMILIES["g3x"].DEVICE[1]["BARO_STD"]) == [("K:BAROMETRIC_STD_PRESSURE", 1)]
 
@@ -1248,7 +1228,7 @@ def test_vnv_takes_the_first_distance_above_0(key):
     assert rate(tds=20, **{**rnav, "L:var_rnavDrivesHsi": 0}) == [-400]
 
 
-@pytest.mark.parametrize("key", sorted(k for k, (engage, _) in VNV.items() if engage == KAP140_VS))
+@pytest.mark.parametrize("key", sorted(k for k, v in VNV.items() if v == KAP140_VS))
 def test_vnv_sets_its_rate_again_as_it_is_let_go(key):
     # behind WT's G1000 NXi or GNS VS comes a frame after AP_PANEL_VS_ON and takes the present vertical speed: the
     # KAP 140's release sets the rate again, without entering VS a second time
@@ -1843,7 +1823,7 @@ def test_the_command_line_lists_the_profiles_and_the_parts(tmp_path, monkeypatch
     cli.main(["--list"])
     lines = capsys.readouterr().out.splitlines()
     units = " ".join(sorted(UNIT_NAVIGATORS) + ["none"])
-    assert lines == [f"--family: {' '.join(sorted(FAMILIES))}", f"--ifr1: {' '.join(sorted(FAMILIES))}",
+    assert lines == [f"--family: {' '.join(sorted(FAMILIES))}",
                      f"--autopilot: {' '.join(sorted(AUTOPILOTS))}",
                      f"--cockpit: {' '.join(sorted(COCKPITS))}", f"--navigator: {' '.join(sorted(NAVIGATORS))}",
                      f"--unit1, --unit2: {units}"]

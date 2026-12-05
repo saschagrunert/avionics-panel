@@ -24,4 +24,6 @@ The profile:
 each control sends, as MobiFlight lists it: the
 [card](https://saschagrunert.de/avionics-panel/cards/avionics-panel-gns-card.html).
 
-The same profile for the Octavi IFR-1, with its card and cheat sheet: [Octavi IFR-1](../ifr1.md#downloads).
+The same profile for the Octavi IFR-1, with its card and cheat sheet: [ifr1-mobiflight][ifr1].
+
+[ifr1]: https://github.com/saschagrunert/ifr1-mobiflight

@@ -8,19 +8,13 @@ A:AIRSPEED BARBER POLE
 A:AIRSPEED INDICATED
 A:AUTOPILOT ALTITUDE LOCK
 A:AUTOPILOT ALTITUDE LOCK VAR:1
-A:AUTOPILOT APPROACH HOLD
-A:AUTOPILOT BACKCOURSE HOLD
-A:AUTOPILOT FLIGHT DIRECTOR ACTIVE
 A:AUTOPILOT FLIGHT LEVEL CHANGE
 A:AUTOPILOT GLIDESLOPE ACTIVE
-A:AUTOPILOT HEADING LOCK
 A:AUTOPILOT HEADING LOCK DIR:1
 A:AUTOPILOT MASTER
 A:AUTOPILOT NAV SELECTED
-A:AUTOPILOT NAV1 LOCK
 A:AUTOPILOT PITCH HOLD
 A:AUTOPILOT VERTICAL HOLD
-A:AUTOPILOT VERTICAL HOLD VAR:1
 A:COM RECEIVE EX1:1
 A:COM RECEIVE EX1:2
 A:COM TRANSMIT:1
@@ -51,9 +45,6 @@ A:TRANSPONDER STATE:1
 E:SIMULATION TIME
 
 # the simulator's input events, as projects the aircraft are flown with use them
-B:DEICE_Propeller_1_Toggle
-B:FUEL_PUMP_1
-B:FUEL_PUMP_1_Set
 B:LIGHTING_CABIN_1
 B:LIGHTING_CABIN_1_Set
 B:LIGHTING_CABIN_2_Set
@@ -305,14 +296,10 @@ H:kas297b_ArmButton
 H:kas297b_VsButton
 L:OatMapCompassLightButton_1
 L:OatMapCompassLightButton_2
-L:TipTankTransferSwitch_L
-L:TipTankTransferSwitch_R
 L:bksq_MasterGlareshieldLights
 L:bksq_MasterPanelLights
-L:var_AirConditionerSwitch
 L:var_AutopilotStartupCounter
 L:var_EngineInstrumentsLightingKnob
-L:var_FUEL_Switch_Pump_1
 L:var_FlightInstrumentsLightingKnob
 L:var_GlareshieldLightingKnob
 L:var_LIGHTING_Push_Cockpit_1
@@ -327,14 +314,9 @@ L:var_PilotTransmitSelector
 L:var_RNAV_DME
 L:var_RadarTilt
 L:var_SubpanelLightingKnob
-L:var_airConditioningBlowerSwitch
 L:var_dmeMode
 L:var_md41Test
-L:var_oxygenOn
 L:var_rnavDrivesHsi
-
-# the project the COWS DA40 is flown with
-L:XFER_SWITCH
 
 # the COWS DA40's standby altimeter (its knob's code in the aircraft)
 L:KOHLSMAN SETTING HG:2

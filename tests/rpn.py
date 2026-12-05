@@ -1,5 +1,6 @@
-"""The simulator's RPN for the tests (tests/test_mobiflight.py, tests/test_ifr1.py): a code's tokens, what it sets, a
-run of it on given variables, and the checks every generated code passes: well_formed() and every_path()."""
+"""The simulator's RPN for the tests (tests/test_mobiflight.py, and the ifr1-mobiflight repository's copy): a code's
+tokens, what it sets, a run of it on given variables, and the checks every generated code passes: well_formed() and
+every_path()."""
 import itertools
 import math
 import re

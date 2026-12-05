@@ -119,7 +119,8 @@ def serial(text):
 def tables(family, vfr=None):
     """A profile's or a part's DEVICE tables, {1: {button: entry}, 2: {button: entry}}, with the VFR key's squawk
     vfr in place of the one in the family's table (None: that one); ValueError for a code that is none, or for a
-    family whose VFR key has no VFR toggle. The IFR-1's profiles take theirs from here too (ifr1.py)."""
+    family whose VFR key has no VFR toggle. The IFR-1's profiles take theirs from here too (in the ifr1-mobiflight
+    repository)."""
     out = {1: dict(family.DEVICE[1]), 2: family.DEVICE[2]}
     if vfr is not None:
         parts.vfr(vfr)                                        # a wrong code fails first
