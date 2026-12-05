@@ -49,7 +49,8 @@ Using the panel:
 - [Compatibility](docs/using/compatibility.md): what each control maps to per avionics family and aircraft
 - [Keyboard mode](docs/using/keyboard.md): the panel as a keyboard, for MSFS on Xbox and PS5 and without
   MobiFlight
-- [Octavi IFR-1](docs/using/ifr1.md): the ready profiles for the IFR-1, with a card and cheat sheet each
+- [Octavi IFR-1][ifr1]: the ready profiles for the IFR-1, with a card and cheat sheet each, in their own
+  repository
 - [Simulator](docs/using/simulator.md): the panel on the PC before the hardware exists,
   [download for Windows][sim-zip]
 
@@ -81,3 +82,4 @@ Working on the design:
 [kap140]: https://www.honeywellaerospace.com/content/dam/bendixking/en/documents/document-lists/downloads-and-manuals/006-18034-0000-KAP-140-Pilots-Guide.pdf
 [mobiflight]: https://mobiflight.com/
 [sim-zip]: https://github.com/saschagrunert/avionics-panel/releases/download/rolling/avionics-panel-sim-windows.zip
+[ifr1]: https://github.com/saschagrunert/ifr1-mobiflight

@@ -29,8 +29,8 @@ aircraft each. The steps below follow MobiFlight 11.3. The profiles to download:
 - [Carenado C182T](#carenado-c182t), the G1000 with the KAP 140: [avionics-panel-carenado-c182t.mfproj][c182t]
 
 For other avionics, join [avionics parts](#avionics-parts) instead. Each profile also comes for the Octavi
-IFR-1 ([Octavi IFR-1](ifr1.md)). Each profile has a cheat sheet, the
-panel with what every control does in that aircraft ([Aircraft](aircraft/README.md)), and a [quick-reference
+IFR-1, in the repository [ifr1-mobiflight][ifr1]. Each profile has a cheat sheet, the panel with what every
+control does in that aircraft ([Aircraft](aircraft/README.md)), and a [quick-reference
 card](#quick-reference-cards) with the events each control sends. MobiFlight can show the buttons by their
 names ([Button names in MobiFlight](#button-names-in-mobiflight)). The downloads are on the release [Latest
 build][rolling]. To use one:
@@ -389,9 +389,9 @@ Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as 
 The KAP 140 and the KFC 150 with the KAS 297B have no VNAV, and a GNS or GTN drives none through them. In the
 GNS, GTN, Black Square Bonanza and Carenado C182T profiles and the `kap140` and `kfc150` autopilot parts, VNV
 is a vertical speed calculator instead: one press works out the vertical speed that reaches the selected
-altitude at the active waypoint, up or down, and sets it. With the IFR-1's profile running too, it then
-recalculates every 30 s, which gets close to following a path; the panel's project alone has nothing that runs
-on its own, so there the rate stays as set until you press VNV again.
+altitude at the active waypoint, up or down, and sets it. With the IFR-1's profile ([ifr1-mobiflight][ifr1])
+running too, it then recalculates every 30 s, which gets close to following a path; the panel's project alone
+has nothing that runs on its own, so there the rate stays as set until you press VNV again.
 
 1. Set the altitude to reach with the ALT/HDG knob, as usual, and make the fix where you want to reach it the
    navigator's active waypoint: D→ to it, or fly the flight plan's leg to it.
@@ -542,10 +542,8 @@ code, so the card also tells which row of the project to open. Unpack the zip, o
 print it on A4 in landscape; on Letter, scale it to fit the page. The cards are of the profiles to download,
 not of [avionics parts](#avionics-parts) or a profile changed in MobiFlight. Beside each card the zip holds
 the profile's [cheat sheet](aircraft/README.md), `avionics-panel-g1000-sheet.svg` and the like, with the
-commit of the download in its title, as the card has it, and the IFR-1's card and cheat sheet of the profile,
-`avionics-panel-ifr1-g1000-card.html` and `-sheet.html` ([Octavi IFR-1](ifr1.md#downloads)). `index.html` lists
-them all with each profile's projects, as does the [page of the cards][cards-index] beside the 3D view, linked
-from its header.
+commit of the download in its title, as the card has it. `index.html` lists them all with each profile's
+project, as does the [page of the cards][cards-index] beside the 3D view, linked from its header.
 
 The cards of main are also on the web, to open and print without the zip: [G1000 NXi][card-g1000], [GFC 500
 and G3X Touch][card-g3x], [GNS 530/430][card-gns], [TDS GTN 750Xi/650Xi][card-gtn], [Black Square
@@ -694,3 +692,4 @@ tap as that input is lost; [why](../architecture/firmware.md#usb)). Set its `pow
 [card-black-square-bonanza]: https://saschagrunert.de/avionics-panel/cards/avionics-panel-black-square-bonanza-card.html
 [card-cows-da40]: https://saschagrunert.de/avionics-panel/cards/avionics-panel-cows-da40-card.html
 [card-carenado-c182t]: https://saschagrunert.de/avionics-panel/cards/avionics-panel-carenado-c182t-card.html
+[ifr1]: https://github.com/saschagrunert/ifr1-mobiflight

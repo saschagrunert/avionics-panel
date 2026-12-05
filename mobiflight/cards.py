@@ -1,16 +1,16 @@
 """The cards zip (python3 -m mobiflight --cards): the file names of each profile's quick-reference card and cheat
-sheet, the panel's (card.py, sheet.py) and the IFR-1's (ifr1_card.py), and the index of them all with each profile's
-projects, which the zip holds and the Pages workflow puts at cards/ beside the 3D view
-(docs/using/mapping.md#quick-reference-cards).
+sheet (card.py, sheet.py), and the index of them all with each profile's project, which the zip holds and the Pages
+workflow puts at cards/ beside the 3D view (docs/using/mapping.md#quick-reference-cards).
 """
 import html
 from urllib.parse import quote
 
-from mobiflight import card, ifr1, profile
+from mobiflight import card, profile
 
 REPO = "https://github.com/saschagrunert/avionics-panel"
 # the 3D view on Pages, absolute, as the page opened from the zip has no view beside it
 VIEW = "https://saschagrunert.de/avionics-panel/"
+IFR1 = "https://github.com/saschagrunert/ifr1-mobiflight"    # the IFR-1's profiles, made from these tables
 
 
 def release(tag=None):
@@ -24,32 +24,26 @@ def docs(tag=None):
 
 
 def files(key):
-    """The file names of a profile's pages in the cards zip and at cards/ of the 3D view: (the panel's card, its cheat
-    sheet, the IFR-1's card, its cheat sheet)"""
-    return (f"avionics-panel-{key}-card.html", f"avionics-panel-{key}-sheet.svg",
-            f"avionics-panel-ifr1-{key}-card.html", f"avionics-panel-ifr1-{key}-sheet.html")
+    """The file names of a profile's pages in the cards zip and at cards/ of the 3D view: (its card, its cheat sheet)"""
+    return f"avionics-panel-{key}-card.html", f"avionics-panel-{key}-sheet.svg"
 
 
 def index(families, version=None, tag=None):
     """The index of the cards zip and of cards/ beside the 3D view, as a page of HTML: for each profile of families
-    ({key: family}, in their order) its cheat sheets and cards, for the panel and for the IFR-1, and its projects of
-    the release tag, or of the latest build (version: as card.page()'s)"""
+    ({key: family}, in their order) its cheat sheet, card and project of the release tag, or of the latest build
+    (version: as card.page()'s)"""
     # escaped as every attribute value is, though release() and docs() quote the tag already
     files_at, docs_at, rows = html.escape(release(tag)), html.escape(docs(tag)), []
     for key, family in families.items():
-        panel_card, panel_sheet, ifr1_card, ifr1_sheet = files(key)
+        card_name, sheet_name = files(key)
         name = html.escape(family.NAME)
 
-        def link(href, text, device, name=name):            # read out alone, as a screen reader's list of links
+        def link(href, text, name=name):                    # read out alone, as a screen reader's list of links
             what = "project, download" if text == "project" else text
-            return f'<a href="{href}" aria-label="{name}, {device} {what}">{text}</a>'
-        cells = [" · ".join((link(sheet_name, "cheat sheet", device), link(card_name, "card", device),
-                             link(files_at + project, "project", device)))
-                 for device, sheet_name, card_name, project in (
-                     ("panel", panel_sheet, panel_card, profile.filename(key)),
-                     ("IFR-1", ifr1_sheet, ifr1_card, ifr1.filename(key)))]
-        rows.append(f'<tr><th>{name}</th><td data-head="Panel">{cells[0]}</td>'
-                    f'<td data-head="Octavi IFR-1">{cells[1]}</td></tr>')
+            return f'<a href="{href}" aria-label="{name}, {what}">{text}</a>'
+        cell = " · ".join((link(sheet_name, "cheat sheet"), link(card_name, "card"),
+                           link(files_at + profile.filename(key), "project")))
+        rows.append(f'<tr><th>{name}</th><td data-head="Panel">{cell}</td></tr>')
     stamp, title_stamp = card.stamps(version)
     body = "\n".join(rows)
     of = f"the release {html.escape(tag)}" if tag else "the latest build"
@@ -82,18 +76,18 @@ thead th {{ border-bottom: 2px solid var(--ink); }}
 </head>
 <body>
 <h1>Avionics Panel: cards and cheat sheets{stamp}</h1>
-<p>For each profile, for the panel and for the Octavi IFR-1: the cheat sheet (what each control does, in plain
-words), the card (every event and variable a control sends, as MobiFlight lists them) and the MobiFlight project of
-{of}. Open a cheat sheet or card and print it on A4 in landscape (on Letter, scaled to fit). From the zip, extract
-it first: this page links the pages beside it, and a page opened inside the zip comes alone.</p>
+<p>For each profile: the cheat sheet (what each control does, in plain words), the card (every event and variable
+a control sends, as MobiFlight lists them) and the MobiFlight project of {of}. Open a cheat sheet or card and print
+it on A4 in landscape (on Letter, scaled to fit). From the zip, extract it first: this page links the pages beside
+it, and a page opened inside the zip comes alone. The profiles for the Octavi IFR-1, with their own cards and cheat
+sheets, are in the <a href="{IFR1}">ifr1-mobiflight</a> repository.</p>
 <table>
-<thead><tr><th>Profile</th><th>Panel</th><th>Octavi IFR-1</th></tr></thead>
+<thead><tr><th>Profile</th><th>Panel</th></tr></thead>
 <tbody>
 {body}
 </tbody>
 </table>
-<nav><a href="{VIEW}">3D view</a> · <a href="{docs_at}mapping.md">Profiles</a> ·
-<a href="{docs_at}ifr1.md">Octavi IFR-1</a></nav>
+<nav><a href="{VIEW}">3D view</a> · <a href="{docs_at}mapping.md">Profiles</a></nav>
 </body>
 </html>
 """
