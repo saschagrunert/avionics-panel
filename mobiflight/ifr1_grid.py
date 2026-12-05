@@ -169,6 +169,8 @@ class Grid(card.Reasons):
         parts = [f"<i>tap:</i> {tap}" if tap else None, f"<i>hold:</i> {self.say(hold, at_once=True)}"]
         if sends(longer):
             parts.append(f"<i>hold {ifr1.TALK_MS / 1000:g} s:</i> {self.say(longer, at_once=True)}")
+        if (bezel := used.get("bezel")) is not None and bezel.entry is not None:   # a GTN key as long as it is held
+            parts.append(f"<i>as long as held:</i> {self.say(bezel, at_once=True)}")
         return "; ".join(p for p in parts if p)
 
     def push(self, mode):
