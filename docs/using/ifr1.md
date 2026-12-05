@@ -93,7 +93,8 @@ For another VFR code than 7000, as 1200 in the US, write the profile with that c
   unless the ring turned again. For that reason ⇆ has no hold in these modes, and in AP no tap either: a hold
   or tap there, as LVL or FLC, would come with a turn meant for the ring.
 - A key with a hold sends its hold at once when held 0.7 s, while still down, and its own function on a tap,
-  when let go; let go after the hold, it sends nothing more, but for the KAP 140's VNV (the AP knob's push
+  when let go; let go after the hold, it sends nothing more, but for a GTN key it holds down (the Bonanza's
+  MENU, below), which it lets go of, and for the KAP 140's VNV (the AP knob's push
   held in the C182T, GNS and GTN profiles), which sets its rate again then, as the panel's VNV does (not if
   the mode changed with it still down: press VNV again then, as MobiFlight's message on a change of mode has
   no room for it). The amber functions of the panel's keys are such holds: APR (BC), ALT (ARM), CLR (MAP),
@@ -129,6 +130,12 @@ For another VFR code than 7000, as 1200 in the US, write the profile with that c
   volume knob (squelch with COM selected, ident with NAV), as TDS's GTN takes those keys only on its
   touchscreen; in the Bonanza none do, as the volume keys are seldom used: there the outer ring with ⇆ held
   sets each GTN's volume.
+- In the Bonanza, FMS1's MENU is also the GTN 750's HOME, held down for as long as MENU is, as TDS's GTN takes
+  no MENU key (its Menu is on the touchscreen) and names its HOME key MENU in its events. The GTN times the
+  press itself: a tap is HOME, and held 2 s it is HOME's long press, back to the map. MENU's tap stays the
+  other navigators' MENU, and its hold NRST, the MD41's APR ARM beside the KLN 90B, so a hold of 0.7 s also
+  arms the MD41's approach mode when the KLN 90B is fitted. In every other mode but FMS2, COM2, NAV2, BARO and
+  CRS2, MENU does the same.
 - The Black Square Bonanza has more on the IFR-1 than on the panel's keys alone. Its keys are laid out for
   TDS's GTN 750Xi and 650Xi, which take only their bezel (HOME, D→, the knobs) from outside; the other
   selections of its tablet (GNS 530/430, PMS50's GTN, KLN 90B) keep the keys that cost the GTNs nothing.
@@ -180,7 +187,8 @@ For another VFR code than 7000, as 1200 in the US, write the profile with that c
   and CRS2.
 - MobiFlight sends a key's release to the mode the IFR-1 is in when the key comes up, and a hold to the button
   the key went down on. A change of mode, or leaving shift with the knob push, lets go of ⇆ and of every key
-  with a hold, so one still held then sends nothing, neither held on nor let go; entering shift lets go of ⇆,
+  with a hold, so one still held then sends nothing, neither held on nor let go (but the key-up of a GTN key it
+  holds down, as below); entering shift lets go of ⇆,
   so a hold of COM1 or COM2 sends nothing in HDG or BARO. A key on the right does the same in a mode and its
   shifted mode, so one held as the knob push enters shift sends its tap or hold as before. A key of TDS's GTN
   held while changing mode stays down in the GTN until pressed again, but for D→, MENU, CLR and ENT let go in
@@ -223,6 +231,11 @@ selected altitude, without a distance from the GTN (no active waypoint), or at 3
 
 ## To check on the device
 
+- Bonanza with TDS's GTN 750Xi: MENU in FMS1 tapped shows the GTN's HOME page, and held 2 s its map. The
+  profile sends HOME's key-down on the press and its key-up on the release, as the panel's HOME does; if
+  holding it does nothing more than a tap, TDS's GTN does not time a press from its events, and the long
+  press needs its own event: look in developer mode (Tools, Behaviors) at the `LONG_CLICK_CODE` of
+  `TDSGTNXI_750_HOME`.
 - With MobiFlight 11.3.1.5 or newer, D→, MENU, CLR and ENT in COM1 do what they do in FMS1, and in COM2 what
   they do in FMS2.
 - In COM1, a fast spin of 20 detents steps exactly 20 channels; so do HDG, CRS1 and CRS2's outer rings, which
