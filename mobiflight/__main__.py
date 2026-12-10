@@ -100,6 +100,19 @@ def unclobbered(parser, args, output):
         parser.error(f"{output} is the project --from reads: give another file to write")
 
 
+def bound(args):
+    """The joysticks the project is for, {1: (name, serial), 2: (name, serial)}: read from the project of --from, by
+    the serials of --serials, else UNBOUND. ValueError for a project that names no such pair, or a wrong serial."""
+    if args.saved:
+        return profile.controllers_from(args.saved)
+    if args.serials:
+        controllers = {d: (profile.NAME, profile.serial(s)) for d, s in zip((1, 2), args.serials, strict=True)}
+        if controllers[1] == controllers[2]:
+            raise ValueError("device 1 and device 2 need different serials")
+        return controllers
+    return profile.UNBOUND
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mobiflight", description=__doc__.split("\n\n")[1])
     what = parser.add_mutually_exclusive_group(required=True)
@@ -143,11 +156,17 @@ def main(argv=None):
             parser.error("--list lists the profiles and parts: it takes no other option")
         print(listing())
         return
+    for option, value, what in (("--output", args.output, "file"), ("--parts-zip", args.parts_zip, "file"),
+                                ("--cards", args.cards, "file"), ("--sheets", args.sheets, "folder"),
+                                ("--joystick-definition", args.joystick_definition, "file"),
+                                ("--from", args.saved, "file")):
+        if value == "":                 # else taken as not given: a default file written, or another error
+            parser.error(f"{option} names no {what}")
     if args.parts_zip and (args.cockpit or args.navigator or args.unit1 or args.unit2 or args.output):
         parser.error("--parts-zip writes every part: it takes no parts and no --output")
     if args.cards and others("cards", "stamp", "tag"):
         parser.error("--cards takes no other option but --stamp and --tag")
-    if args.tag and not args.cards:
+    if args.tag is not None and not args.cards:
         parser.error("--tag is for --cards alone")
     if args.sheets and others("sheets"):
         parser.error("--sheets takes no other option")
@@ -177,18 +196,11 @@ def main(argv=None):
                 f.write(joystick.dumps(joystick.definition()))
             print(f"wrote {args.joystick_definition}", file=sys.stderr)
             return
-        if args.saved:
-            controllers = profile.controllers_from(args.saved)
-        elif args.serials:
-            controllers = {d: (profile.NAME, profile.serial(s)) for d, s in zip((1, 2), args.serials, strict=True)}
-            if controllers[1] == controllers[2]:
-                raise ValueError("device 1 and device 2 need different serials")
-        else:
-            controllers = profile.UNBOUND
+        controllers = bound(args)
+        if args.vfr is not None:
+            parts.vfr(args.vfr)                                          # (a wrong code fails before any file)
         if args.parts_zip:
             unclobbered(parser, args, args.parts_zip)
-            if args.vfr is not None:
-                parts.vfr(args.vfr)                                      # (a wrong code fails before the zip)
             every = every_part()
             with replacing(args.parts_zip, binary=True) as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
                 for key, part in sorted(every.items()):
@@ -199,14 +211,13 @@ def main(argv=None):
             return
         family, key = chosen(parser, args)
         project = profile.build(family, controllers, args.vfr, args.stamp)
-    except (OSError, ValueError) as e:
-        parser.error(str(e))
-    output = args.output or profile.filename(key)
-    unclobbered(parser, args, output)
-    try:
+        output = args.output or profile.filename(key)
+        unclobbered(parser, args, output)
         with replacing(output) as f:                     # no part of a project, which MobiFlight could not load
             f.write(profile.dumps(project))
     except OSError as e:
+        parser.error(f"{e.strerror}: {e.filename}" if e.strerror and e.filename else str(e))
+    except ValueError as e:
         parser.error(str(e))
     for device in (1, 2):
         name, serial = controllers[device]
