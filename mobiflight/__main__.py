@@ -174,6 +174,8 @@ def main(argv=None):
         parser.error("--joystick-definition takes no other option")
     if args.joystick_definition and not args.joystick_definition.lower().endswith(".joystick.json"):
         parser.error("MobiFlight loads only files named *.joystick.json")
+    # A usage error is what the user gave: a file that cannot be read or written (named as given, as replacing()
+    # names it), a project --from cannot read, a serial or a VFR code. Any other error is a bug, with its traceback.
     try:
         if args.cards:
             from mobiflight import sheet  # reads viewer/geometry.js and mech/stack.py, which a profile does without
@@ -196,9 +198,12 @@ def main(argv=None):
                 f.write(joystick.dumps(joystick.definition()))
             print(f"wrote {args.joystick_definition}", file=sys.stderr)
             return
-        controllers = bound(args)
-        if args.vfr is not None:
-            parts.vfr(args.vfr)                                          # (a wrong code fails before any file)
+        try:
+            controllers = bound(args)
+            if args.vfr is not None:
+                parts.vfr(args.vfr)                                      # the VFR code, checked alone
+        except ValueError as e:
+            parser.error(str(e))
         if args.parts_zip:
             unclobbered(parser, args, args.parts_zip)
             every = every_part()
@@ -210,6 +215,10 @@ def main(argv=None):
             print(f"wrote {args.parts_zip}: {len(every)} parts", file=sys.stderr)
             return
         family, key = chosen(parser, args)
+        try:
+            profile.tables(family, args.vfr)                            # and that the profile's VFR key takes it
+        except ValueError as e:
+            parser.error(str(e))
         project = profile.build(family, controllers, args.vfr, args.stamp)
         output = args.output or profile.filename(key)
         unclobbered(parser, args, output)
@@ -217,8 +226,6 @@ def main(argv=None):
             f.write(profile.dumps(project))
     except OSError as e:
         parser.error(f"{e.strerror}: {e.filename}" if e.strerror and e.filename else str(e))
-    except ValueError as e:
-        parser.error(str(e))
     for device in (1, 2):
         name, serial = controllers[device]
         print(f"device {device} ({name}, {serial}): {len(family.DEVICE[device])} buttons mapped", file=sys.stderr)
