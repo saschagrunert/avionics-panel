@@ -1,4 +1,4 @@
 # the Windows tests' pytest (build.yml), compiled with hashes into requirements-windows.txt:
 # uv pip compile --universal --python-version 3.14 --generate-hashes requirements-windows.in -o requirements-windows.txt
 # (in .github); Dependabot proposes updates (dependabot.yml)
-pytest==9.1.1
+pytest==9.2.0
