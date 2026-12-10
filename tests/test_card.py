@@ -59,6 +59,24 @@ def test_mapping_md_links_the_web_card_of_every_profile():
         assert f"[card-{key}]: {url}\n" in text and f"][card-{key}]" in text, key
 
 
+def test_the_docs_link_no_profile_that_is_gone():
+    # the build deletes a removed profile's files from the rolling release, so a link to one would lead nowhere
+    docs = os.path.join(profile.HERE, "..", "docs", "using")
+    pages = [os.path.join(profile.HERE, "..", "README.md"),
+             *(os.path.join(where, name) for where, _, names in os.walk(docs)
+               for name in names if name.endswith(".md"))]
+    linked = set()
+    for page in pages:
+        with open(page, encoding="utf-8") as f:
+            text = f.read()
+        linked |= set(re.findall(r"https://\S+?/avionics-panel-([a-z0-9-]+?)(?:-card|-sheet)?\.(?:mfproj|html|svg)\b",
+                                 text))
+        linked |= set(re.findall(r"\[card-([a-z0-9-]+)\]", text))
+    assert linked and linked <= set(FAMILIES), sorted(linked - set(FAMILIES))
+    aircraft = {os.path.splitext(name)[0] for name in os.listdir(os.path.join(docs, "aircraft"))} - {"README"}
+    assert aircraft == set(FAMILIES)
+
+
 def test_the_cards_name_the_keys_as_the_simulator_does():
     import sim
 
