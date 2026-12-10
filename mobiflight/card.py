@@ -252,6 +252,9 @@ h3 {{ font-size: 7pt; margin: 0 0 0.4mm; break-after: avoid; }}
 .key {{ border: 0.25mm solid var(--line); border-radius: 1.2mm; padding: 0.8mm 1mm; }}
 tbody, tr {{ break-inside: avoid; }}
 th, td {{ text-align: left; vertical-align: top; padding: 0.1mm 0; overflow-wrap: anywhere; }}
+/* a dense card fills its page: tighter rows and keys leave it about 10 mm (tests/test_card.py asks 5) */
+body.dense th, body.dense td {{ padding-top: 0; padding-bottom: 0; }}
+body.dense .key {{ padding-top: 0.5mm; padding-bottom: 0.5mm; }}
 th {{ font-weight: normal; white-space: nowrap; padding-right: 1mm; width: 1%; }}
 .amber {{ color: var(--amber); }}
 .unit {{ color: var(--soft); font-weight: normal; }}
