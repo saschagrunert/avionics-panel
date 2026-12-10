@@ -4,8 +4,10 @@ sheet in landscape; and the zip of the cards, the same bytes each time."""
 import html
 import os
 import re
+import types
 import zipfile
 from html.parser import HTMLParser
+from xml.etree import ElementTree
 
 import buttonmap as BM
 import panel as P
@@ -278,6 +280,24 @@ def test_the_card_is_one_self_contained_page(key):
     assert "\u2014" not in text and "\u2013" not in text       # no dashes, as in the docs
 
 
+def test_the_words_are_escaped(monkeypatch):
+    # a name, a label, a reason or a cheat sheet's words that read as markup reach the page as text
+    markup, escaped = "<b>a & b</b>", "&lt;b&gt;a &amp; b&lt;/b&gt;"
+    family = FAMILIES["g1000"]
+    odd = types.SimpleNamespace(NAME=markup, DEVICE=family.DEVICE,
+                                UNMAPPED={d: dict.fromkeys(family.UNMAPPED[d], markup) for d in (1, 2)})
+    monkeypatch.setattr(profile, "label", lambda code: markup)
+    page = card.page(odd, "g1000", markup)
+    assert page.count(escaped) > 3 and markup not in page
+    parse(page)
+    texts, unit2 = sheet_text.SHEETS["g1000"]
+    monkeypatch.setitem(sheet.SHEETS, "g1000", ({**texts, "AP": markup}, unit2))
+    drawing = sheet.svg("g1000", markup, markup)
+    assert f">{escaped}</text>" in drawing and f"<title>Avionics Panel: {escaped}" in drawing
+    assert markup not in drawing
+    ElementTree.fromstring(drawing)
+
+
 def test_the_command_writes_the_cards_of_every_profile(tmp_path):
     out, again = tmp_path / "cards.zip", tmp_path / "again.zip"
     cli.main(["--cards", str(out)])
@@ -292,6 +312,8 @@ def test_the_command_writes_the_cards_of_every_profile(tmp_path):
             panel_card, panel_sheet = cards.files(key)
             assert z.read(panel_card).decode() == card.page(family, key), key
             assert z.read(panel_sheet).decode() == sheet.svg(key, sheet.TITLES[key]), key
+            parse(z.read(panel_card).decode())                   # every tag closed in order
+            ElementTree.fromstring(z.read(panel_sheet))          # well-formed XML, as an SVG file must be
         assert {info.date_time for info in z.infolist()} == {cli.STAMP}
         assert {info.external_attr >> 16 for info in z.infolist()} == {0o644}
 
@@ -346,7 +368,7 @@ def test_a_failed_write_leaves_no_cards(tmp_path, monkeypatch):
     # as a project that fails to write: no zip with some cards
     def fail(family, key, version):
         if key == "gns":
-            raise ValueError("no card")
+            raise OSError("no card")
         return "card"
     monkeypatch.setattr(card, "page", fail)
     with pytest.raises(SystemExit):
@@ -385,7 +407,7 @@ def test_a_read_only_file_there_is_refused_and_kept(tmp_path):
     ["--cards", "x.zip", "--vfr", "1200"],
     ["--cards", "x.zip", "--serials", "JS-x", "JS-y"],
     ["--cards", "x.zip", "--family", "g1000"],
-    ["--cards", "missing/x.zip"],
+    ["--cards", os.path.join("missing", "x.zip")],
 ])
 def test_command_line_errors_with_cards(tmp_path, monkeypatch, args):
     monkeypatch.chdir(tmp_path)
