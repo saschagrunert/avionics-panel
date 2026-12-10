@@ -1,9 +1,10 @@
-# Keeps the workflow actions and nixpkgs (the Python tools and linters) current. Dependabot does not track the
-# rest, which is moved by hand: three.js and MicroPython's WebAssembly port (micropython.mjs and .wasm, whose
-# npm integrity and sha256 sums micropython-LICENSE notes) in viewer/vendor/, Python's embeddable package for the
-# simulator's zip (windows/make_zip.py; in the firmware shell tests/test_windows_zip.py fails when its minor
-# version is not the one of nixpkgs' Python), the Python and pytest of the Windows tests (build.yml) and
-# CircuitPython's mpy-cross (nix/mpy-cross.nix).
+# Keeps the workflow actions, nixpkgs (the Python tools and linters) and the pytest of the Windows tests
+# (.github/requirements-windows.in, compiled with its hashes into requirements-windows.txt) current. Dependabot
+# does not track the rest, which is moved by hand: three.js and MicroPython's WebAssembly port (micropython.mjs
+# and .wasm, whose npm integrity and sha256 sums micropython-LICENSE notes) in viewer/vendor/, Python's
+# embeddable package for the simulator's zip (windows/make_zip.py; in the firmware shell tests/test_windows_zip.py
+# fails when its minor version is not the one of nixpkgs' Python), the Python of the Windows tests (build.yml)
+# and CircuitPython's mpy-cross (nix/mpy-cross.nix).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -27,3 +28,13 @@ updates:
     # Proposes the nixpkgs-unstable state of a week ago or older, like the actions.
     cooldown:
       default-days: 7
+  # pytest and its dependencies for the Windows tests (build.yml), one pull request for them all
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      python-tools:
+        patterns: ["*"]
