@@ -99,8 +99,10 @@ UNNAMED = (parts.VNV_ACTIVE, parts.VNV_RATE, parts.VNV_NEXT)
 
 def label(code):
     """What a code is named by in MobiFlight's list and on the cards: the events and variables it sets, each once
-    (an item's codes joined: its press, release and long release), without VNV's bookkeeping (UNNAMED)"""
-    return ", ".join(name for name in dict.fromkeys(WRITES.findall(code)) if name not in UNNAMED)
+    (an item's codes joined: its press, release and long release), without the bookkeeping (UNNAMED, and when a
+    setting was kept, parts.keep())"""
+    return ", ".join(name for name in dict.fromkeys(WRITES.findall(code))
+                     if name not in UNNAMED and not name.endswith(parts.KEPT_AT))
 
 
 def lowered(text):
