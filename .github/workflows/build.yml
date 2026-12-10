@@ -165,7 +165,8 @@ jobs:
           retention-days: 7
   # The simulator's Windows code on Windows: the vJoy and keystroke outputs, against stand-ins for the DLLs, the
   # page's server and the zip's build, on the zip's minor version of Python (tests/test_windows_zip.py compares
-  # the two). -rs lists what skips, with the reason.
+  # the two), with pytest pinned with its hashes (.github/requirements-windows.txt). -rs lists what skips, with the
+  # reason.
   windows:
     name: Windows tests
     runs-on: windows-2025
@@ -179,7 +180,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - run: python -m pip install pytest==9.1.1
+      - run: python -m pip install --require-hashes -r .github/requirements-windows.txt
       - run: >-
           python -m pytest -v -rs
           tests/test_page.py tests/test_sendinput.py tests/test_vjoy.py tests/test_windows_zip.py
