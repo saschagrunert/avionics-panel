@@ -1,5 +1,6 @@
 """The aircraft cheat sheets (mobiflight/sheet.py, docs/using/aircraft/): a sheet for every profile, its words held to
 the profile's tables, and the SVGs in the docs as the tables make them."""
+import html
 import math
 import os
 import re
@@ -68,6 +69,16 @@ def test_the_words_are_plain():
             if text:
                 assert not re.search("[–—]", text), (key, control)
                 assert len(text) <= 70, (key, control, len(text))
+
+
+def test_the_title_says_what_does_nothing_means_where_a_box_says_it():
+    # and not on a sheet where every control does something (the Bonanza's)
+    said = {}
+    for key in FAMILIES:
+        text = sheet.svg(key, sheet.TITLES[key])
+        said[key] = html.escape(f'"{sheet.NOTHING}": this profile sends nothing for it.') in text
+        assert said[key] == (f">{sheet.NOTHING}</text>" in text), key
+    assert not said["black-square-bonanza"] and said["g1000"]
 
 
 def test_the_command_line_writes_every_sheet(tmp_path):

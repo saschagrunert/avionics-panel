@@ -380,5 +380,5 @@
 <polyline points="1286.0,566.7 1203.0,566.7" fill="none" stroke="#5b6b85" stroke-width="1.3"/>
 <circle cx="1203.0" cy="566.7" r="3" fill="#5b6b85"/>
 <text x="800.0" y="40.0" font-size="26" font-weight="bold" fill="#16181b" text-anchor="middle">Black Square Bonanza</text>
-<text x="800.0" y="62.0" font-size="12" font-weight="normal" fill="#5f646b" text-anchor="middle">⇧ = after a tap on SHIFT (amber light).  Unit 2: SHIFT, HOME (white light).  &quot;does nothing&quot;: this profile sends nothing for it.</text>
+<text x="800.0" y="62.0" font-size="12" font-weight="normal" fill="#5f646b" text-anchor="middle">⇧ = after a tap on SHIFT (amber light).  Unit 2: SHIFT, HOME (white light).</text>
 </svg>
