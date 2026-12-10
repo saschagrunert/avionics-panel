@@ -15,7 +15,9 @@ let
   };
   # the fonts the browser prints the cards in (tests/test_card.py), these alone and none of the host's: a condensed
   # one of the cards' list (Roboto Condensed), Arial's metrics (Liberation Sans, for Arial and sans-serif) and
-  # DejaVu for the symbols (arrows, ⇆)
+  # DejaVu for the symbols (arrows, ⇆). Slight hinting, as desktops set it, not fontconfig's own default (full
+  # hinting, which rounds each glyph's advance to a pixel): the cards and cheat sheets set as a desktop browser
+  # prints them.
   fonts = pkgs.writeText "fonts.conf" ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
@@ -25,6 +27,7 @@ let
       <dir>${pkgs.dejavu_fonts}/share/fonts</dir>
       <alias binding="same"><family>Arial</family><prefer><family>Liberation Sans</family></prefer></alias>
       <alias><family>sans-serif</family><prefer><family>Liberation Sans</family><family>DejaVu Sans</family></prefer></alias>
+      <match target="font"><edit name="hintstyle" mode="assign"><const>hintslight</const></edit></match>
     </fontconfig>
   '';
 in

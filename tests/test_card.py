@@ -1,6 +1,7 @@
 """The quick-reference cards (mobiflight/card.py): every control of the panel on each profile's card, once, under
 the panel's legends, with what its buttons set or the reason they set nothing; a self-contained page of one A4
-sheet in landscape; and the zip of the cards, the same bytes each time."""
+sheet in landscape, with room to spare; the zip of the cards, the same bytes each time; and each cheat sheet's
+lines within their boxes as a browser sets them."""
 import html
 import os
 import re
@@ -418,12 +419,33 @@ def test_command_line_errors_with_cards(tmp_path, monkeypatch, args):
 
 # ---------------- printed ----------------
 CALL_MS = 60_000                 # a browser call that takes longer fails
+SPARE_MM = 5                     # what a card must leave free at the bottom of its page
+
+
+# The lines of the cheat sheet's boxes (sheet.Sheet.box(), the only rects with rx 6) that end past their box, as the
+# browser sets them: their width is sheet.width()'s estimate, which nothing else checks. With the boxes and the lines
+# it found, so that a test that sees none fails.
+SPILLS = """() => {
+  const out = [];
+  let boxes = 0, lines = 0;
+  for (const box of document.querySelectorAll('svg rect[rx="6"]')) {
+    const [x, y, w, h] = ["x", "y", "width", "height"].map(a => +box.getAttribute(a));
+    boxes++;
+    for (const line of box.parentNode.querySelectorAll("text")) {
+      const [lx, ly] = ["x", "y"].map(a => +line.getAttribute(a));
+      if (!(lx > x && lx < x + w && ly > y && ly < y + h)) continue;
+      lines++;
+      const b = line.getBBox();
+      if (b.x + b.width > x + w) out.push(`${line.textContent} (${(b.x + b.width - x - w).toFixed(1)} px out)`);
+    }
+  }
+  return [boxes, lines, out];
+}"""
 
 
 @pytest.fixture(scope="module")
-def pdf_pages(tmp_path_factory):
-    """The pages a card prints on, A4 landscape by its own @page, in headless Chromium (Playwright, as
-    tests/test_simjs.py), as found and with Arial for its condensed fonts, as on a PC that has none"""
+def opened(tmp_path_factory):
+    """A page of the cards zip, written out and opened in headless Chromium (Playwright, as tests/test_simjs.py)"""
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -437,14 +459,12 @@ def pdf_pages(tmp_path_factory):
     page, folder = browser.new_page(), tmp_path_factory.mktemp("cards")
     page.set_default_timeout(CALL_MS)                    # a hung Chromium fails the test, not the suite
 
-    def pages(name, text, font=None):
+    def open_page(name, text):
         path = folder / name
         path.write_text(text, encoding="utf-8")
         page.goto(path.as_uri())
-        if font:
-            page.add_style_tag(content=f"body {{ font-family: {font} !important; }}")
-        return len(re.findall(rb"/Type\s*/Page[^s]", page.pdf(prefer_css_page_size=True)))
-    yield pages
+        return page
+    yield open_page
     browser.close()
     playwright.stop()
 
@@ -456,10 +476,28 @@ def missing(why):
     pytest.skip(why)
 
 
-@pytest.mark.parametrize("key", sorted(FAMILIES))
-def test_every_card_prints_on_one_page(pdf_pages, key):
-    # the card, in its condensed fonts and in Arial: a long label or a profile of much text (the Bonanza's) must not
-    # spill onto a second page
+@FAMILY
+def test_every_card_prints_on_one_page(opened, key):
+    # the card, A4 landscape by its own @page, in its condensed fonts as found and in Arial, as on a PC that has
+    # none: a long label or a profile of much text (the Bonanza's) must not spill onto a second page, and leaves
+    # SPARE_MM free for fonts that set a little wider than these (another browser's, hinting)
     name, text = cards.files(key)[0], card.page(FAMILIES[key], key, "v")
+    assert "@page { size: A4 landscape; margin: 7mm; }" in text
     for font in (None, "Arial"):
-        assert pdf_pages(name, text, font) == 1, font
+        page = opened(name, text)
+        if font:
+            page.add_style_tag(content=f"body {{ font-family: {font} !important; }}")
+        page.add_style_tag(content=f"@page {{ margin: 7mm 7mm {7 + SPARE_MM}mm; }}")
+        assert len(re.findall(rb"/Type\s*/Page[^s]", page.pdf(prefer_css_page_size=True))) == 1, font
+
+
+@FAMILY
+def test_no_cheat_sheet_line_leaves_its_box(opened, key):
+    # the cheat sheet as the cards zip has it, in its own fonts (Arial's metrics): each line of a box within it
+    name, drawing = cards.files(key)[1], sheet.svg(key, sheet.TITLES[key], "v")
+    drawn = sheet.Sheet(key)
+    assert drawn.svg(sheet.TITLES[key], "v") == drawing
+    lines = sum(round((h - 2 * sheet.PAD + 2) / sheet.LINE_H) for _, _, _, h in drawn.boxes)    # as box() sizes them
+    boxes, found, spills = opened(name, drawing).evaluate(SPILLS)
+    assert (boxes, found) == (len(drawn.boxes), lines)
+    assert not spills, spills
