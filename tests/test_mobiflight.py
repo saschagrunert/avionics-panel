@@ -119,8 +119,6 @@ def test_every_path_finds_a_branch_that_leaves_the_stack_unbalanced():
             every_path(code)
 
 
-
-
 def unit(variable):
     """The unit a variable is read in: degrees for a heading or course, millibars for the altimeter's setting, inHg
     for the one the COWS DA40's standby is set from, feet for an altitude, knots for the ground speed, nmiles for
@@ -1859,21 +1857,49 @@ def test_the_command_line_lists_the_profiles_and_the_parts(tmp_path, monkeypatch
             cli.main(["--list", *other])
 
 
-@pytest.mark.parametrize("args", [
-    ["--serials", PANEL[1][1]],
-    ["--serials", PANEL[1][1], PANEL[2][1], "--from", "x"],
-    ["--serials", PANEL[1][1], PANEL[1][1]],
-    ["--serials", "JS-x", PANEL[2][1]],
-    ["--from", "missing.mfproj"],
-    ["--family", "g3000"],
-    ["-o", "missing-folder/out.mfproj"],
-    ["--vfr", "7008"],
-    ["--vfr"],
+MISSING = "No such file or directory: "     # a file named as given, not as the new file replacing() writes
+
+
+@pytest.mark.parametrize("args, error", [
+    (["--serials", PANEL[1][1]], "--serials: expected 2 arguments"),
+    (["--serials", PANEL[1][1], PANEL[2][1], "--from", "x"], "not allowed with argument --serials"),
+    (["--serials", PANEL[1][1], PANEL[1][1]], "device 1 and device 2 need different serials"),
+    (["--serials", "JS-x", PANEL[2][1]], "not a joystick serial"),
+    (["--from", "missing.mfproj"], f"{MISSING}missing.mfproj"),
+    (["--from", ""], "--from names no file"),                        # not a project without the user's joysticks
+    (["--family", "g3000"], "invalid choice: 'g3000'"),
+    (["-o", os.path.join("missing-folder", "out.mfproj")], f"{MISSING}{os.path.join('missing-folder', 'out.mfproj')}"),
+    (["-o", ""], "--output names no file"),                          # not the download's name instead
+    (["--vfr", "7008"], "not a squawk code"),
+    (["--vfr", ""], "not a squawk code"),
+    (["--vfr"], "--vfr: expected one argument"),
+    (["--tag", "v1"], "--tag is for --cards alone"),
+    (["--tag", ""], "--tag is for --cards alone"),
 ])
-def test_command_line_errors(tmp_path, monkeypatch, args):
+def test_command_line_errors(tmp_path, monkeypatch, capsys, args, error):
+    # each for its own reason, and no file written
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit):
         cli.main(["--family", "g1000", *args])
+    assert error in capsys.readouterr().err
+    assert not os.listdir(tmp_path)
+
+
+@pytest.mark.parametrize("args, error", [
+    (["--cards", ""], "--cards names no file"),                      # not taken for no --cards: a usage error
+    (["--sheets", ""], "--sheets names no folder"),
+    (["--joystick-definition", ""], "--joystick-definition names no file"),
+    (["--joystick-definition", os.path.join("missing", "x.joystick.json")],
+     f"{MISSING}{os.path.join('missing', 'x.joystick.json')}"),
+    (["--cards", os.path.join("missing", "x.zip")], f"{MISSING}{os.path.join('missing', 'x.zip')}"),
+    ([], "one of the arguments --family --autopilot --parts-zip --cards --sheets --joystick-definition --list is "
+         "required"),
+])
+def test_command_line_errors_of_the_other_files(tmp_path, monkeypatch, capsys, args, error):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        cli.main(args)
+    assert error in capsys.readouterr().err
     assert not os.listdir(tmp_path)
 
 
@@ -2105,6 +2131,18 @@ def test_an_output_through_a_link_replaces_the_file_it_points_to(tmp_path):
     assert sorted(os.listdir(tmp_path / "mobiflight")) == ["g1000.mfproj"]
 
 
+def test_a_write_error_names_the_file_asked_for(tmp_path, monkeypatch):
+    # not the new file replacing() writes first, which the user never named: in a folder that is not there, or
+    # where a folder of that name takes the new file's place
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "out.mfproj").mkdir()
+    for path in (os.path.join("missing", "x.mfproj"), "out.mfproj"):
+        with pytest.raises(OSError) as error, cli.replacing(path) as f:
+            f.write("x")
+        assert error.value.filename == path and error.value.filename2 is None, path
+    assert os.listdir(tmp_path) == ["out.mfproj"]
+
+
 def test_a_failed_write_leaves_no_parts_zip(tmp_path, monkeypatch):
     # as a project that fails to write: no zip with some parts
     build, built = profile.build, []
@@ -2120,23 +2158,32 @@ def test_a_failed_write_leaves_no_parts_zip(tmp_path, monkeypatch):
     assert built and not os.listdir(tmp_path)
 
 
-@pytest.mark.parametrize("args", [
-    ["--autopilot", "kap140"],
-    ["--autopilot", "kap140", "--cockpit", "g1000"],
-    ["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gns530"],
-    ["--autopilot", "kap140", "--cockpit", "g1000", "--navigator", "g1000", "--unit1", "gns530"],
-    ["--family", "g1000", "--cockpit", "g1000"],
-    ["--family", "g1000", "--autopilot", "kap140"],
-    ["--parts-zip", "x.zip", "--cockpit", "g1000"],
-    ["--parts-zip", "x.zip", "-o", "y.mfproj"],
-    ["--parts-zip", "x.zip", "--vfr", "7008"],
-    ["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gns530", "--unit2", "g1000"],
-    ["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gtn750-tds1", "--unit2", "gtn750-tds1"],
+PARTS_ONLY = "give --family, or --autopilot, --cockpit and --navigator"
+
+
+@pytest.mark.parametrize("args, error", [
+    (["--autopilot", "kap140"], PARTS_ONLY),
+    (["--autopilot", "kap140", "--cockpit", "g1000"], PARTS_ONLY),
+    (["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gns530"], PARTS_ONLY),
+    (["--autopilot", "kap140", "--cockpit", "g1000", "--navigator", "g1000", "--unit1", "gns530"], PARTS_ONLY),
+    (["--family", "g1000", "--cockpit", "g1000"], "--family is a whole profile"),
+    (["--family", "g1000", "--autopilot", "kap140"], "not allowed with argument --family"),
+    (["--parts-zip", "x.zip", "--cockpit", "g1000"], "--parts-zip writes every part"),
+    (["--parts-zip", "x.zip", "-o", "y.mfproj"], "--parts-zip writes every part"),
+    (["--parts-zip", "x.zip", "--vfr", "7008"], "not a squawk code"),
+    (["--parts-zip", ""], "--parts-zip names no file"),
+    (["--parts-zip", os.path.join("missing", "x.zip")], f"{MISSING}{os.path.join('missing', 'x.zip')}"),
+    (["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gns530", "--unit2", "g1000"],
+     "invalid choice: 'g1000'"),
+    (["--autopilot", "kap140", "--cockpit", "g1000", "--unit1", "gtn750-tds1", "--unit2", "gtn750-tds1"],
+     "gtn750-tds1 in both units"),
+    (["--autopilot", "kap140", "--cockpit", "g1000", "--navigator", "g1000", "--vfr", "7008"], "not a squawk code"),
 ])
-def test_command_line_errors_with_parts(tmp_path, monkeypatch, args):
+def test_command_line_errors_with_parts(tmp_path, monkeypatch, capsys, args, error):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit):
         cli.main(args)
+    assert error in capsys.readouterr().err
     assert not os.listdir(tmp_path)
 
 
