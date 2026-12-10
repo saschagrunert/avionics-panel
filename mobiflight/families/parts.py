@@ -14,6 +14,27 @@ from mobiflight.families.part import GPS_DISTANCE, part
 from mobiflight.families.rpn import h, k, turn
 
 VFR = "7000"                     # the squawk the VFR key sets (EASA), unless a profile is made with another (--vfr)
+# the sim's clock, as gauges and MobiFlight's own blinking read it: seconds since the flight started, which starts
+# anew with each flight loaded (follow() stops VNV when it went back)
+NOW = "(E:SIMULATION TIME, seconds)"
+# the sim's date and time (seconds since the year 1), which runs with NOW (keep())
+WHEN = "(E:ABSOLUTE TIME, seconds)"
+KEPT_AT = "_KeptAt"              # of an L: variable keep() keeps a value in, the variable it keeps WHEN in
+_SLACK_S = 30                    # how far the two clocks may part in a flight
+
+
+def keep(variable, value):
+    """Keeps a value (an RPN value) in an L: variable, and when (WHEN) in the variable's KEPT_AT, for kept()"""
+    return f"{value} (>L:{variable}) {WHEN} (>L:{variable}{KEPT_AT})"
+
+
+def kept(variable):
+    """The test that keep() kept its value in this flight: no longer ago than the flight has run (NOW), and not
+    ahead, within _SLACK_S. L: variables outlive a flight, so a VFR code or STD of the flight before leaves nothing to
+    return to: one of another date or time is too far off, and one of a flight that started at the same time was
+    kept later in it than this one has run, but for one kept before this flight's own time. Setting the sim's clock
+    by hand forgets a value too, which does no harm. As an interval round half of NOW, without a register."""
+    return f"{WHEN} (L:{variable}{KEPT_AT}, Number) - {NOW} 2 / - abs {NOW} 2 / {_SLACK_S} + <"
 
 
 def transmit(com):
@@ -39,8 +60,8 @@ def receive(com):
 # VFR toggles the VFR code: from another code it keeps that code in L:AvionicsPanel_Squawk (its digits), squawks the
 # VFR code and selects ALT (alt: the code that selects it); on the VFR code it squawks the code kept, once, as a GTX
 # 327's VFR key does, and leaves the mode as it is. The VFR code goes to register 0 at the start, so it stands in the
-# code once (docs/using/mapping.md: change it there). L:AvionicsPanel_Squawk_Kept says a code is kept (0000 is a code
-# too).
+# code once (docs/using/mapping.md: change it there; the IFR-1's docs/setup.md). L:AvionicsPanel_Squawk_Kept says a
+# code is kept (0000 is a code too), in this flight (kept()).
 ALT = "4 (>A:TRANSPONDER STATE:1, Enum)"         # the simulator's mode ALT (XPDR_MODE below)
 CODE = "(A:TRANSPONDER CODE:1, number)"          # the squawk's digits, 1200 for 1200
 _KEPT, _KEEPS = "AvionicsPanel_Squawk", "AvionicsPanel_Squawk_Kept"
@@ -57,9 +78,9 @@ def vfr(code=VFR, alt=ALT):
     """VFR: toggle this code, four digits of 0 to 7, in any aircraft (above); alt selects ALT"""
     if not re.fullmatch("[0-7]{4}", str(code)):
         raise ValueError(f"not a squawk code (four digits, each 0 to 7): {code!r}")
-    return (f"{int(code)} sp0 {CODE} l0 == if{{ (L:{_KEEPS}, Bool) if{{ {squawk(f'(L:{_KEPT}, Number)')} "
-            f"0 (>L:{_KEEPS}) }} els{{ {alt} }} }} "
-            f"els{{ {CODE} (>L:{_KEPT}) 1 (>L:{_KEEPS}) {squawk('l0')} {alt} }}")
+    return (f"{int(code)} sp0 {CODE} l0 == if{{ (L:{_KEEPS}, Bool) {kept(_KEPT)} and "
+            f"if{{ {squawk(f'(L:{_KEPT}, Number)')} 0 (>L:{_KEEPS}) }} els{{ {alt} }} }} "
+            f"els{{ {keep(_KEPT, CODE)} 1 (>L:{_KEEPS}) {squawk('l0')} {alt} }}")
 
 
 _SQUAWK_ENTRY = re.compile(re.escape(vfr("7777", "@ALT@")).replace("7777", "[0-7]{1,4}", 1)
@@ -262,14 +283,24 @@ STD = {"BARO_STD": k("BAROMETRIC_STD_PRESSURE", 1)}         # the altimeter of i
 # (millibars * 16), once. STD is 1013.25 hPa, and 29.92 inHg reads 1013.21: within 0.1 hPa of 1013.23 takes both and
 # leaves out a QNH of 1013 hPa, 29.91 or 29.93 inHg, where a press sets STD. KOHLSMAN_SET goes without the
 # altimeter's index, as KOHLSMAN_INC and _DEC do: the SDK does not say in which order RPN gives an event two
-# parameters. A turn of the BARO ring forgets the setting kept (NAV1_KNOBS), so a press never returns to an old one
-# (the IFR-1's Bonanza profile keeps the setting the same way, but sets its second altimeter by index)
+# parameters. A turn of the BARO ring forgets the setting kept (NAV1_KNOBS), so a press never returns to an old one,
+# nor to one kept in the flight before (kept()); the Bonanza and the DA40's standby toggle theirs alike (std_toggle())
 BARO, KEPT_BARO = "(A:KOHLSMAN SETTING MB:1, millibars)", "AvionicsPanel_Baro"
 AT_STD = "1013.23 - abs 0.1 <"                 # of a setting in millibars: 1 on STD
 FORGET_BARO = f"0 (>L:{KEPT_BARO})"
-STD_TOGGLE = {"BARO_STD": (
-    f"{BARO} {AT_STD} if{{ (L:{KEPT_BARO}, Number) 0 > if{{ (L:{KEPT_BARO}, Number) 16 * near "
-    f"{k('KOHLSMAN_SET')} {FORGET_BARO} }} }} els{{ {BARO} (>L:{KEPT_BARO}) {STD['BARO_STD']} }}")}
+
+
+def std_toggle(variable, keeps, std, restore, nothing_kept=""):
+    """STD toggled, as STD_TOGGLE and the profiles that toggle another altimeter too: from another setting it keeps
+    keeps (an RPN value) in the L: variable (keep()) and sends std; on STD it sends restore with the setting kept on
+    the stack, then forgets it, or with none kept in this flight nothing_kept"""
+    setting = f"(L:{variable}, Number)"
+    otherwise = f" els{{ {nothing_kept} }}" if nothing_kept else ""
+    return (f"{BARO} {AT_STD} if{{ {setting} 0 > {kept(variable)} and if{{ {setting} {restore} 0 (>L:{variable}) }}"
+            f"{otherwise} }} els{{ {keep(variable, keeps)} {std} }}")
+
+
+STD_TOGGLE = {"BARO_STD": std_toggle(KEPT_BARO, BARO, STD["BARO_STD"], f"16 * near {k('KOHLSMAN_SET')}")}
 
 # ---------------- the instruments round a Bendix/King autopilot (device 1) ----------------
 # with SHIFT, the course of NAV 1 and the altimeter (KOHLSMAN_INC and _DEC without an index, as the SDK's Key Events
@@ -319,11 +350,12 @@ _GUARDS = ("(A:AIRSPEED INDICATED, knots) sp5 l5 (A:DESIGN SPEED VS1, knots) 1.3
 # what VNV keeps for the recalculation (follow()): that it follows, the rate it set last (ft/min, signed) and when it
 # next works the rate out (seconds of the sim's clock)
 VNV_ACTIVE, VNV_RATE, VNV_NEXT = "AvPanel_VNV", "AvPanel_VNV_Rate", "AvPanel_VNV_Next"
-# the sim's clock, as gauges and MobiFlight's own blinking read it: seconds since the flight started, which starts
-# anew with each flight loaded (follow() stops VNV when it went back)
-NOW = "(E:SIMULATION TIME, seconds)"
+# the VNV_NEXT settle() has looked at last, or a recalculation set (follow()), 0 while VNV is off: a press since, of
+# either device's (VNV_NEXT moved), is looked at once more
+VNV_SETTLED = "AvPanel_VNV_Settled"
 VNV_INTERVAL = 30           # seconds between recalculations
 _GRACE = 5                  # seconds after a rate is set before follow() looks whether VS still holds it
+_SETTLE_S = 1               # seconds after a rate is set before settle() looks whether VS took it
 
 
 def _rate(distances, required):
@@ -360,6 +392,32 @@ def descent(before="", after="", distances=(GPS_DISTANCE,), required=None):
 
 
 _STOP = f"0 (>L:{VNV_ACTIVE})"
+
+
+def settle():
+    """VNV's rate set once more as VS engages with another, run over and over (the IFR-1's AP HDG light): a press
+    from ALT hold enters VS by the autopilot's own key (the KAS 297B's VS ENG), which takes the rate it showed, not
+    VNV's, set in the same code (from ALT hold it shows the altitude); follow() would then stop VNV, its rate never
+    flown, where a second press sets it. So after a press (VNV_NEXT moved since it last looked, VNV_SETTLED), from
+    _SETTLE_S on, as the KAS 297B may write its rate a frame after VS engages, and within _GRACE, once VS is engaged
+    it looks once: holding another rate, VNV's is set again; then, or as the grace passes, done, so a later turn of
+    yours stays. A recalculation moves VNV_NEXT too, but it runs only once VNV_NEXT has passed, so moves it on by
+    more than VNV_INTERVAL, where a press while VNV follows moves it by less: settle() takes its rate as settled
+    without a look, so a turn of yours in the second after it stays (follow() then stops VNV). After VNV stopped,
+    VNV_SETTLED is 0, so the next press is one. The press's code stays the panel's (the tables), so a press of the
+    panel's flown with the IFR-1 counts too, and the recalculation's code has no room for a mark of its own.
+    Nothing before the rate was set (the sim's clock gone back, a flight loaded: follow() stops VNV), and a press in a
+    flight's first _GRACE seconds is taken as settled without a look: the sim's clock starts anew with each flight,
+    so one loaded within seconds of a press in the flight before would find that press ahead, before follow()
+    stopped VNV; settled, so the recalculation after it is one. Leaves nothing on the stack."""
+    rate, nxt, last = f"(L:{VNV_RATE}, Number)", f"(L:{VNV_NEXT}, Number)", f"(L:{VNV_SETTLED}, Number)"
+    other = f"(A:AUTOPILOT VERTICAL HOLD VAR:1, feet per minute) {rate} - abs 50 >"
+    settled = f"{nxt} (>L:{VNV_SETTLED})"
+    return (f"(L:{VNV_ACTIVE}, Bool) ! if{{ {last} if{{ 0 (>L:{VNV_SETTLED}) }} }} els{{ {nxt} {last} == ! if{{ "
+            f"{nxt} {last} - {VNV_INTERVAL} > {last} and if{{ {settled} }} els{{ {nxt} {VNV_INTERVAL + _GRACE} > if{{ "
+            f"{nxt} {NOW} - sp0 l0 {VNV_INTERVAL - _SETTLE_S} < l0 0 > and if{{ l0 {VNV_INTERVAL - _GRACE} > if{{ "
+            f"(A:AUTOPILOT VERTICAL HOLD, Bool) if{{ {other} if{{ {rate} {_SET_VS} }} {settled} }} }} "
+            f"els{{ {settled} }} }} }} els{{ {settled} }} }} }} }}")
 
 
 def follow(distances=(GPS_DISTANCE,), required=None):
