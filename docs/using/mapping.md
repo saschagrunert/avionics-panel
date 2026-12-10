@@ -144,11 +144,13 @@ themselves: the sim does not convert a variable read in that unit, and 7000 went
 transponder showed as 1350. The XPDR mode push
 (SHIFT, FREQ push) switches the simulator's transponder between standby and ALT. MIC 1 and MIC 2 choose the
 radio both pilots talk on and turn its audio on; COM 1 and COM 2 turn listening to their radio on or off, but
-never off for the radio talked on, which an audio panel always plays. What the profiles keep (the setting
-before STD, the code before VFR, the G1000 NXi's engine page) stays in L: variables until the sim restarts;
-whether MSFS keeps them from one flight to the next is still to check, as then STD pressed on 29.92 in a new
-flight would set the last flight's setting (in the COWS DA40 a detent on 29.92 too, from the standby's 29.92).
-MobiFlight shows the commands as custom code.
+never off for the radio talked on, which an audio panel always plays. The setting before STD and the code
+before VFR come back in the flight they were kept in only: the profiles keep the sim's date and time with
+them (`E:ABSOLUTE TIME`), and forget one kept before the time this flight has run (`E:SIMULATION TIME`), as
+L: variables outlive a flight; so STD pressed on 29.92 in a new flight does not set the last flight's setting
+(nor, in the COWS DA40, a detent on 29.92 from the standby's 29.92). Setting the sim's clock by hand forgets
+them too. The G1000 NXi's engine page stays in its L: variable until the sim restarts. MobiFlight shows the
+commands as custom code.
 
 Does nothing in every profile: the FREQ push (it only switches the FREQ knob between COM, NAV and ADF; it
 sends nothing to the sim). Each family below lists what else does nothing, mostly the keys its avionics lack
@@ -292,7 +294,9 @@ HOME does nothing. Differences from the real units:
   altimeters, the right-hand one to the left-hand one's setting, 0.01 inHg a detent, and its push toggles STD
   on both as in the [GNS profile](#gns-530430). The right-hand altimeter is taken to be the sim's altimeter 2,
   set by index (`(>K:2:KOHLSMAN_SET)`), which is still to check in the aircraft.
-- VFR presses the GTX 327's ALT key as it squawks the VFR code.
+- The GTX 327 is the sim's own (Asobo's AS330), which keeps its mode in `TRANSPONDER STATE:1`, so VFR's ALT
+  and the XPDR mode push set that variable, as in the other profiles: its keys' H: events would not do, as
+  the gauge drops every key while the transponder is off.
 - VS and ALT ARM (SHIFT, ALT) are the KAS 297B's VS ENG and ALT ARM keys. TEST starts the KFC 150's self-test
   with the autopilot off only, and holds the MD41's lamp test as long as it is held. FD works with the
   autopilot off only, as Garmin's FD: a press in flight does not take the flight director away from the
@@ -330,7 +334,6 @@ HOME does nothing. Differences from the real units:
   up, assumed). Its mode, gain, brightness and other keys stay in the cockpit.
 - YD sends the simulator's yaw damper event, for the aircraft that have one.
 - MIC 1 and MIC 2 also set the pilot's transmit selector.
-- The XPDR mode push presses the GTX 327's ALT key from OFF or SBY, its STBY key from any other mode.
 - The lighting is as a project the Bonanza is flown with sets it. The outer ring steps the instrument lights'
   dimmer, and the engine instruments' and the subpanel's alike, in steps of 5 %, with the master panel
   lighting switch on above 0 and off at 0. The inner ring steps the glareshield flood lights, with their
@@ -436,8 +439,9 @@ smaller one, as for a constraint far ahead, VNV works the rate out itself. The N
 next altitude constraint of its flight plan, which may lie above the selected altitude: VNV holds that rate
 past the constraint's fix too, so press VNV again there.
 
-The Bonanza's VNV has been flown: one press from ALT hold enters VS at the computed rate down, on the IFR-1's
-VNAV and AP knob alike. To check there:
+The Bonanza's VNV has been flown with the IFR-1: from ALT hold, VS engaged at the KAS 297B's former rate and a
+second press set VNV's. The IFR-1's profile now sets the rate again itself a second after the press; with the
+panel's project alone, press VNV again in VS. To check there:
 
 - The recalculation: every 30 s the rate set follows the distance and ground speed; setting the rate with the
   AP rings (within 5 s of VS engaging or a tap of their push, or with ⇆ held) stops it, and so do the
