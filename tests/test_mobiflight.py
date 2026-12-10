@@ -1807,6 +1807,14 @@ def test_a_saved_file_that_is_no_project_is_an_error_not_a_crash(tmp_path, text)
         profile.controllers_from(str(path))
 
 
+@pytest.mark.parametrize("data", [b"", b"MobiFlight", b"\xff\xfe{}"])
+def test_a_saved_file_that_is_no_json_names_itself(tmp_path, data):
+    path = tmp_path / "x.mfproj"
+    path.write_bytes(data)
+    with pytest.raises(ValueError, match=f"^{re.escape(str(path))}: not a MobiFlight project"):
+        profile.controllers_from(str(path))
+
+
 # ---------------- the command line ----------------
 def report(err, key, controllers):
     """Checks the command's report: per device the buttons mapped, then each unmapped button with its reason,
