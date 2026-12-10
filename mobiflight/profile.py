@@ -198,7 +198,10 @@ def controllers_from(path):
     too, and if they form such a pair as well, the one named like the panel wins. A serial is matched in any
     case and kept as it was saved. ValueError for a file that is no project."""
     with open(path, encoding="utf-8-sig") as f:
-        project = json.load(f)
+        try:
+            project = json.load(f)
+        except ValueError as e:                      # no JSON, or no UTF-8
+            raise ValueError(f"{path}: not a MobiFlight project ({e})") from e
     if not isinstance(project, dict):
         raise ValueError(f"{path}: not a MobiFlight project")
     found = {}                   # (name, serial in lower case) -> button numbers bound to it
