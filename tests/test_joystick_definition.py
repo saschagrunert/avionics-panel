@@ -115,7 +115,7 @@ def test_a_failed_write_leaves_no_definition(tmp_path, monkeypatch):
     def fail(definition):
         raise ValueError("no definition")
     monkeypatch.setattr(joystick, "dumps", fail)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match="no definition"):       # a bug keeps its traceback, no usage error
         cli.main(["--joystick-definition", str(tmp_path / "x.joystick.json")])
     assert not os.listdir(tmp_path)
 
