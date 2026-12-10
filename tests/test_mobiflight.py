@@ -2143,8 +2143,22 @@ def test_a_write_error_names_the_file_asked_for(tmp_path, monkeypatch):
     assert os.listdir(tmp_path) == ["out.mfproj"]
 
 
+def test_a_bug_is_no_usage_error(tmp_path, monkeypatch):
+    # what the user gave (a file, a project, a serial, a VFR code) is a usage error; a ValueError of the tables or
+    # the generator keeps its traceback, and no project is written
+    def fail(*args):
+        raise ValueError("a bug")
+    monkeypatch.setattr(profile, "build", fail)
+    monkeypatch.chdir(tmp_path)
+    for args in (["--family", "g1000"], ["--autopilot", "kap140", "--cockpit", "g1000", "--navigator", "g1000"]):
+        with pytest.raises(ValueError, match="a bug"):
+            cli.main(args)
+    assert not os.listdir(tmp_path)
+
+
 def test_a_failed_write_leaves_no_parts_zip(tmp_path, monkeypatch):
-    # as a project that fails to write: no zip with some parts
+    # as a project that fails to write: no zip with some parts. A ValueError there is a bug, not a usage error: it
+    # keeps its traceback
     build, built = profile.build, []
 
     def fail(part, *args):
@@ -2153,7 +2167,7 @@ def test_a_failed_write_leaves_no_parts_zip(tmp_path, monkeypatch):
         built.append(part)
         return build(part, *args)
     monkeypatch.setattr(profile, "build", fail)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match="no project"):
         cli.main(["--parts-zip", str(tmp_path / "parts.zip")])
     assert built and not os.listdir(tmp_path)
 
