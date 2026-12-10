@@ -97,6 +97,7 @@ SLACK = 8                        # px a line keeps free in its box, for a font w
 SIDE_W = 300
 TITLE_BOTTOM = 70                # the title and the line under it end here
 LANES = 72, 58                   # px between the key boxes and the panel: above it, below it
+NOTHING = "does nothing"         # a control the profile maps nothing to
 UNITS = re.compile(r"(\d) (s|%|ft|kHz|MHz)(?!\w)|\b(COM|NAV) (\d)")    # kept on one line: "5 %", "COM 2"
 
 
@@ -143,6 +144,7 @@ class Sheet:
         self.texts, self.unit2 = SHEETS[key]
         self.g = geometry()
         self.out, self.boxes, self.leads = [], [], []
+        self.nothing = False
         plate_w, plate_h = (self.g["board"]["w"] + 2 * OVH) * S, (self.g["board"]["h"] + 2 * OVH) * S
         self.x0, self.y0 = (W - plate_w) / 2, (H - plate_h) / 2 + 10
         self.plate = (plate_w, plate_h)
@@ -161,7 +163,8 @@ class Sheet:
         for label, shifted, text in entries:
             lines.append((("⇧ " if shifted else "") + label, AMBER if shifted else INK, "bold"))
             if text is None:
-                lines.append(("does nothing", MUTED, "normal"))
+                lines.append((NOTHING, MUTED, "normal"))
+                self.nothing = True
             else:
                 lines += [(line, INK, "normal") for line in wrap(text, TEXT_PX, room - SLACK)]
         return lines
@@ -321,12 +324,14 @@ class Sheet:
 
     def svg(self, title, version=None):
         self.out, self.boxes, self.leads = [], [], []
+        self.nothing = False             # whether a box says NOTHING: the title's line says what it means only then
         self.panel()
         self.key_boxes()
         self.knob_boxes()
         self.text(W / 2, 40, f"{title} ({version})" if version else title, 26, INK, "bold", "middle")
-        self.text(W / 2, 62, "⇧ = after a tap on SHIFT (amber light).  Unit 2: SHIFT, HOME (white light).  "
-                             '"does nothing": this profile sends nothing for it.', 12, MUTED, anchor="middle")
+        self.text(W / 2, 62, "⇧ = after a tap on SHIFT (amber light).  Unit 2: SHIFT, HOME (white light)."
+                  + (f'  "{NOTHING}": this profile sends nothing for it.' if self.nothing else ""), 12, MUTED,
+                  anchor="middle")
         body = "\n".join(self.out)
         name = html.escape(f"Avionics Panel: {title}, cheat sheet" + (f" ({version})" if version else ""))
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{PAGE_MM}mm" height="{PAGE_MM * H / W:g}mm" '
