@@ -43,7 +43,7 @@ def index(families, version=None, tag=None):
             return f'<a href="{href}" aria-label="{name}, {what}">{text}</a>'
         cell = " · ".join((link(sheet_name, "cheat sheet"), link(card_name, "card"),
                            link(files_at + profile.filename(key), "project")))
-        rows.append(f'<tr><th>{name}</th><td data-head="Panel">{cell}</td></tr>')
+        rows.append(f'<tr><th>{name}</th><td>{cell}</td></tr>')
     stamp, title_stamp = card.stamps(version)
     body = "\n".join(rows)
     of = f"the release {html.escape(tag)}" if tag else "the latest build"
@@ -70,8 +70,7 @@ th, td {{ text-align: left; vertical-align: top; padding: 0.5rem 0.75rem 0.5rem 
   border-bottom: 1px solid var(--line); }}
 thead th {{ border-bottom: 2px solid var(--ink); }}
 @media (max-width: 560px) {{ tr {{ display: block; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }}
-  thead {{ display: none; }} th, td {{ display: block; border: 0; padding: 0.1rem 0; }}
-  td::before {{ content: attr(data-head) ": "; color: var(--soft); }} }}
+  thead {{ display: none; }} th, td {{ display: block; border: 0; padding: 0.1rem 0; }} }}
 </style>
 </head>
 <body>
@@ -82,7 +81,7 @@ it on A4 in landscape (on Letter, scaled to fit). From the zip, extract it first
 it, and a page opened inside the zip comes alone. The profiles for the Octavi IFR-1, with their own cards and cheat
 sheets, are in the <a href="{IFR1}">ifr1-mobiflight</a> repository.</p>
 <table>
-<thead><tr><th>Profile</th><th>Panel</th></tr></thead>
+<thead><tr><th>Profile</th><th>Cheat sheet, card and project</th></tr></thead>
 <tbody>
 {body}
 </tbody>
