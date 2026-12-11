@@ -1,16 +1,21 @@
 """The MobiFlight project (.mfproj) of a profile or of an avionics part, for both joysticks.
 
-The format is MobiFlight's JSON project, schema "_version" 0.10 (MobiFlight 11.2 and newer; 11.1 reads 0.9 and loads a
-newer project unmigrated), as MobiFlight 11.3.1 reads and writes it (src/MobiFlightConnector/ in its repository:
-Base/Project.cs, Base/ConfigFile.cs, Base/ConfigItem.cs, Base/Controller.cs, MobiFlight/InputConfigItem.cs,
-MobiFlight/InputConfig/ButtonInputConfig.cs and MSFS2020CustomInputAction.cs; the shape is that of its
-Joysticks/wingflex/projects/msfs/*.mfproj). Every button is one InputConfigItem: the joystick as Controller {Name,
-Serial "JS-" + DirectInput instance GUID}, the button as Device {"Type": "Button", "Name": "Button N"} (N from 1, as
-BUTTONS.md numbers them), and its actions as MSFS2020CustomInputAction {Command}, which MobiFlight 11 uses for MSFS 2020
-and 2024. Without a PresetId, MobiFlight runs the Command as it is and shows it as custom code. With onLongRelease empty
-it runs onRelease however long the button was held (ButtonInputConfig, ResolveDispatchedEvent from 11.3, alike in 11.2),
-which a key held on purpose relies on; with onLongRelease it runs that one instead for a button held longer than
-LongReleaseDelay (LONG_MS), so a key tells a tap from a hold.
+The format is MobiFlight's JSON project, schema "_version" 0.11, as MobiFlight 11.3.1.4 and newer read and write it
+(src/MobiFlightConnector/ in its repository: Base/Project.cs, Base/ConfigFile.cs, Base/ConfigItem.cs,
+Base/Controller.cs, MobiFlight/InputConfigItem.cs, MobiFlight/InputConfig/ButtonInputConfig.cs and
+MSFS2020CustomInputAction.cs; the shape is that of its Joysticks/wingflex/projects/msfs/*.mfproj), in the order of its
+keys and the layout it saves a project in (dumps()), so a project MobiFlight saves again differs only where it was
+changed. 0.11's migrations only touch output items: they move the address of an LED module
+(V0_11_LedModuleAddressMigration) and, in 11.4.2 (not yet 11.4.0), drop an output's DeviceType and DeviceName
+(V0_11_OutputConfigItemDeviceMigration), neither of which these projects have, so a MobiFlight of schema 0.10 (11.2 to
+11.3.1.3) reads them as they are, noting only in its log that the project is newer, and saves them as 0.10. Every button
+is one InputConfigItem: the joystick as Controller {Name, Serial "JS-" + DirectInput instance GUID}, the button as
+Device {"Type": "Button", "Name": "Button N"} (N from 1, as BUTTONS.md numbers them), and its actions as
+MSFS2020CustomInputAction {Command, PresetId}, which MobiFlight 11 uses for MSFS 2020 and 2024. With an empty PresetId,
+MobiFlight runs the Command as it is and shows it as custom code. With onLongRelease empty it runs onRelease however
+long the button was held (ButtonInputConfig, ResolveDispatchedEvent from 11.3, alike in 11.2), which a key held on
+purpose relies on; with onLongRelease it runs that one instead for a button held longer than LongReleaseDelay (LONG_MS),
+so a key tells a tap from a hold.
 
 MobiFlight matches an event to an item by the serial and the button name. On loading a project it binds each of
 its controllers to a connected one (Controllers/ControllerAutoBinder.cs): the one of the same name and serial,
@@ -31,12 +36,13 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import uuid
 
 from mobiflight.families import parts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCHEMA = "0.10"
+SCHEMA = "0.11"
 NAME = "Avionics Panel"          # both joysticks' DirectInput instance name (boot.py)
 UNBOUND = {1: (NAME, "JS-device-1"), 2: (NAME, "JS-device-2")}
 # the item GUIDs depend on the profile's name or the part's title, the device and the button only, so a project for
@@ -111,8 +117,8 @@ def lowered(text):
 
 
 def serial(text):
-    """ "JS-<guid>", checked, with the GUID in lower case as .NET prints it"""
-    out = lowered(text)
+    """ "JS-<guid>", checked, with the GUID in lower case as .NET prints it (and JS- in upper case, given either way)"""
+    out = lowered(text[:3].upper() + text[3:])
     if not SERIAL.fullmatch(out):
         raise ValueError(f"not a joystick serial (JS- and the DirectInput instance GUID): {text!r}")
     return out
@@ -134,23 +140,26 @@ def tables(family, vfr=None):
 
 
 def button_config(acts, long_delay=LONG_MS, hold_delay=HOLD_MS):
-    """An item's "button": its actions ({"onPress": code, ...}, actions()) as custom code, the others null, and the
-    delays (long_delay: of onLongRelease, hold_delay: of onHold)"""
-    config = dict.fromkeys(("onPress", "onRelease", "onLongRelease", "onHold"))
-    config.update({event: {"Type": "MSFS2020CustomInputAction", "Command": code} for event, code in acts.items()})
+    """An item's "button": its actions ({"onPress": code, ...}, actions()) as custom code, in MobiFlight's order and
+    without the events that send nothing, as it leaves out a null, and the delays (long_delay: of onLongRelease,
+    hold_delay: of onHold)"""
+    config = {event: {"Command": acts[event], "PresetId": "", "Type": "MSFS2020CustomInputAction"}
+              for event in ("onPress", "onRelease", "onLongRelease", "onHold") if event in acts}
     config.update(LongReleaseDelay=long_delay, HoldDelay=hold_delay, RepeatDelay=0)
     return config
 
 
-def project(name, label, items):
-    """A project of these items in one embedded config file named label, as MobiFlight saves it"""
+def project(name, label, items, aircraft=()):
+    """A project of these items in one embedded config file named label, for these aircraft ({"Name", "Vendor"} as
+    HubHop names the aircraft its presets are for; none: any), as MobiFlight saves it. MobiFlight 11.3 and 11.4 only
+    limit the presets their wizard offers to them (PresetPanel.tsx: "Presets will be limited to the selected
+    aircraft"); the items' custom code takes no preset."""
     return {
         "Name": name,
+        "ConfigFiles": [{"Label": label, "ReferenceOnly": False, "EmbedContent": True, "ConfigItems": items}],
         "Sim": "msfs",
+        "Aircraft": [dict(one) for one in aircraft],
         "Features": {"FSUIPC": False, "ProSim": False},
-        "Aircraft": [],
-        "ConfigFiles": [{"Label": label, "FileName": None, "ReferenceOnly": False, "EmbedContent": True,
-                         "ConfigItems": items}],
         "_version": SCHEMA,
     }
 
@@ -168,20 +177,44 @@ def build(family, controllers=UNBOUND, vfr=None, stamp=None):
         name, joystick = controllers[device]
         for button, entry in sorted(device_tables[device].items(), key=lambda kv: BM.BUTTON[device][kv[0]]):
             acts = actions(entry)
-            items.append({
+            items.append({                     # in the order MobiFlight writes an InputConfigItem's keys
+                "button": button_config(acts),
+                "Device": {"Type": "Button", "Name": f"Button {BM.BUTTON[device][button] + 1}"},
                 "GUID": str(uuid.uuid5(ITEMS, f"{title}/{device}/{button}")),
                 "Active": True,
                 "Name": f"{button}{', unit 2' if device == 2 else ''}: {label(' '.join(acts.values()))}",
                 "Type": "InputConfigItem",
                 "Controller": {"Name": name, "Serial": joystick},
-                "Device": {"Type": "Button", "Name": f"Button {BM.BUTTON[device][button] + 1}"},
-                "button": button_config(acts),
             })
     return project(f"{NAME}: {title}{f' ({stamp})' if stamp else ''}", f"{NAME}: {title}" if part else NAME, items)
 
 
+# the characters Newtonsoft escapes beyond JSON's own (its JavaScriptUtils, StringEscapeHandling.Default), which
+# json.dumps() keeps as they are; none of them in a string's JSON text is a line break
+NEWTONSOFT_ESCAPES = {"\u0085": "\\u0085", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+
+
 def dumps(project):
-    return json.dumps(project, indent=2, ensure_ascii=False) + "\n"
+    """A project as MobiFlight writes it (Newtonsoft's Formatting.Indented on Windows): two spaces, CRLF, any other
+    character as it is but those Newtonsoft escapes (NEWTONSOFT_ESCAPES), no newline at the end. A file of it is
+    written without translating newlines (replacing())."""
+    text = json.dumps(project, indent=2, ensure_ascii=False).replace("\n", "\r\n")
+    return text.translate(str.maketrans(NEWTONSOFT_ESCAPES))
+
+
+RETRIES = 5                      # times replacing() tries to replace a file on Windows, RETRY_S apart
+RETRY_S = 0.1
+
+
+def _replace(new, path):
+    """os.replace(), tried again on Windows while the file there is open in another program"""
+    for attempt in range(RETRIES):
+        try:
+            return os.replace(new, path)
+        except PermissionError:
+            if os.name != "nt" or attempt == RETRIES - 1:
+                raise
+            time.sleep(RETRY_S)
 
 
 def _field(obj, key, kind):
@@ -236,18 +269,24 @@ def replacing(path, binary=False):
     an error and is removed after any other end, so nothing half written stays and a file already there is left as
     it was. A file there that may not be written is refused before, as opening it would be. A symbolic link is
     followed, so the file it points to is replaced, and a file there keeps its mode. (The new file needs the right
-    to make files in the folder, which writing over a file there alone did not.) An error in making the new file or
-    in putting it in path's place names path as given, not the new file, which the user never asked for."""
+    to make files in the folder, which writing over a file there alone did not.) The new file, ".mobiflight-*.tmp",
+    is on the disk before it takes path's place, so a crash leaves the old file or the new one at path, and may leave
+    the new file under its own name beside it, to be removed by hand. On Windows, where a
+    file another program has open (MobiFlight, an editor, a virus scanner) may not be replaced for a moment, it tries
+    again a few times. An error in making the new file or in putting it in path's place names path as given, not the
+    new file, which the user never asked for. Text goes out as written, its newlines untranslated (dumps())."""
     asked, path = path, os.path.realpath(path)
     if os.path.exists(path) and not os.access(path, os.W_OK):
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), asked)
     try:
-        fd, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=f".{os.path.basename(path)}.")
+        fd, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".mobiflight-", suffix=".tmp")
     except OSError as e:                             # as a folder that is not there
         raise OSError(e.errno, e.strerror, asked) from e
     try:
-        with os.fdopen(fd, "wb") if binary else os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        with os.fdopen(fd, "wb") if binary else os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             yield f
+            f.flush()
+            os.fsync(f.fileno())
         if os.path.exists(path):
             shutil.copymode(path, new)
         else:                                        # as open() makes it, not mkstemp()'s rw-------
@@ -255,7 +294,7 @@ def replacing(path, binary=False):
             os.umask(mask)
             os.chmod(new, 0o666 & ~mask)
         try:
-            os.replace(new, path)
+            _replace(new, path)
         except OSError as e:                         # as a folder of that name
             raise OSError(e.errno, e.strerror, asked) from e
     except BaseException:
