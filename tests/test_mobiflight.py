@@ -29,7 +29,9 @@ from mobiflight.families import black_square_bonanza as bksq
 from mobiflight.families.black_square_bonanza import KFC150_VNV
 from mobiflight.families.rpn import h, k
 from sim import Sim
+from tests import rpn
 from tests.rpn import NUMBER, READ, REGISTER, TOKEN, every_path, run, sets, well_formed
+from tests.rpn import unit as unit_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PANEL = {1: ("Avionics Panel", "JS-9c35f3d0-667e-11f1-8001-444553540000"),
@@ -119,42 +121,12 @@ def test_every_path_finds_a_branch_that_leaves_the_stack_unbalanced():
             every_path(code)
 
 
-def unit(variable):
-    """The unit a variable is read in: degrees for a heading or course, millibars for the altimeter's setting, inHg
-    for the one the COWS DA40's standby is set from, feet for an altitude, knots for the ground speed, nmiles for
-    the GPS's distance, number for an index, the G1000's CDI source, a dimmer, a selector or an L: variable's
-    distance, feet per minute for a rate, enum for a state, bool for a flag (an autopilot's mode, as AUTOPILOT
-    HEADING LOCK)"""
-    if variable.startswith("AUTOPILOT ") and variable.endswith((" LOCK", " HOLD")):
-        return "bool"
-    if re.search(r"HEADING|OBS|RADIAL|NAV LOCALIZER", variable):
-        return "degrees"
-    if variable.startswith("KOHLSMAN SETTING MB"):
-        return "millibars"
-    if variable.startswith("KOHLSMAN SETTING HG"):
-        return "inhg"                                    # the PFD's, which the DA40's standby takes (aircraft.py)
-    if variable in ("INDICATED ALTITUDE", "AUTOPILOT ALTITUDE LOCK VAR"):
-        return "feet"
-    if variable in ("GROUND VELOCITY", "AIRSPEED INDICATED", "AIRSPEED BARBER POLE", "DESIGN SPEED VS1"):
-        return "knots"
-    if variable in ("E:SIMULATION TIME", "E:ABSOLUTE TIME"):
-        return "seconds"                                 # the sim's clock, VNV's recalculation (parts.follow)
-    if variable == "AUTOPILOT VERTICAL HOLD VAR":
-        return "feet per minute"
-    if variable.endswith(("AvPanel_VNV_Rate", "AvPanel_VNV_Next", parts.VNV_SETTLED, parts.KEPT_AT)):
-        return "number"                                  # and the sim's time a setting was kept at (parts.keep)
-    if variable == "GPS WP DISTANCE":
-        return "nmiles"
-    if variable == "TRANSPONDER CODE":
-        return "number"                                  # its digits (parts.CODE)
-    if variable.endswith("AvionicsPanel_Squawk"):
-        return "number"                                  # the code VFR kept, as its digits (parts.vfr)
-    if variable.endswith("Required_VS"):
-        return "feet per minute"
-    if variable.endswith(("SELECTED", "PFD_CDI_Source", "LightingKnob", "dmeMode", "RadarTilt", "DistanceNM",
-                          "RNAV_DME", "AvionicsPanel_Baro", "AvionicsPanel_Standby_Baro", "KOHLSMAN SETTING HG:2")):
-        return "number"
-    return "enum" if variable.endswith("STATE") else "bool"
+def test_every_path_refuses_a_code_of_too_many_branches():
+    # 2 ** its if{ blocks runs: one past the cap fails at once, before the tests grow slow; the cap is the limit
+    branch = "(A:AUTOPILOT MASTER, Bool) if{ 1 (>L:x) }"
+    every_path(" ".join([branch] * rpn.MAX_IFS))
+    with pytest.raises(AssertionError, match=f"{rpn.MAX_IFS + 1} if{{ blocks take"):
+        every_path(" ".join([branch] * (rpn.MAX_IFS + 1)))
 
 
 @TABLE
@@ -166,7 +138,7 @@ def test_reads_use_the_unit_of_their_kind(key):
                 if read[3]:                              # a B: input event's value, read without a unit
                     continue
                 variable = read[1].split(":")[0] if read[1] else read[2] or read[4]
-                assert token.rsplit(", ", 1)[1][:-1].lower() == unit(variable), (button, token)
+                assert token.rsplit(", ", 1)[1][:-1].lower() == unit_of(variable), (button, token)
 
 
 # the H: events of each device by their prefixes, in their exact case (and no TDS GTN by Black Square's L: variables,
@@ -598,9 +570,9 @@ SETS = {
         RANGE_CW=H:AS530_RNG_Dezoom S_DN=H:KAP140_Push_DN S_ENT=H:AS530_ENT_Push S_ENT@2=H:AS430_ENT_Push
         S_PAN_DN=K:COM2_VOLUME_DEC S_PAN_UP=K:COM2_VOLUME_INC S_RANGE_CCW=H:AS430_RNG_Zoom S_RANGE_CW=H:AS430_RNG_Dezoom
         S_UP=H:KAP140_Push_UP
-        S_VNV=-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
+        S_VNV=-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
         UP=H:KAP140_Push_UP VNAV=H:AS530_VNAV_Push
-        VNV=-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
+        VNV=-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
         XPDR_MODE=1,1,4,A:TRANSPONDER_STATE:1
     """,
     "gtn": """
@@ -627,9 +599,9 @@ SETS = {
         RANGE_CW=0,K:GPS_PAGE_KNOB_DEC S_DN=H:KAP140_Push_DN S_PAN_DN=26,K:GPS_BUTTON2 S_PAN_UP=28,K:GPS_BUTTON2
         S_PTR=26,K:GPS_BUTTON1/28,K:GPS_BUTTON1 S_RANGE_CCW=24,K:GPS_PAGE_KNOB_INC S_RANGE_CW=24,K:GPS_PAGE_KNOB_DEC
         S_UP=H:KAP140_Push_UP
-        S_VNV=0,-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/0,-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
+        S_VNV=0,-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/0,-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
         UP=H:KAP140_Push_UP
-        VNV=0,-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/0,-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
+        VNV=0,-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,0,K:AP_PANEL_VS_ON,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next/0,-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
         XPDR_MODE=1,1,4,A:TRANSPONDER_STATE:1
     """,
     BONANZA: """
@@ -691,7 +663,7 @@ SETS = {
         TEST=20,L:var_AutopilotStartupCounter,1,L:var_md41Test/0,L:var_md41Test
         UP=100,K:AP_ALT_VAR_INC,K:AP_VS_VAR_INC,K:AP_PITCH_REF_INC_UP
         VNAV=H:AS530_VNAV_Push
-        VNV=0,0,-,0,300,0,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,H:kas297b_VsButton,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
+        VNV=0,0,-,0,0,30,60,100,100,300,0,2000,1500,0,1.3,0.95,0,0,100,0,100,K:AP_VS_VAR_SET_ENGLISH,H:kas297b_VsButton,L:AvPanel_VNV_Rate,1,L:AvPanel_VNV,30,+,L:AvPanel_VNV_Next
         VS=H:kas297b_VsButton XPDR_MODE=1,1,4,A:TRANSPONDER_STATE:1 YD=K:YAW_DAMPER_TOGGLE
     """,
     "cows-da40": """
@@ -1445,6 +1417,20 @@ def test_vnvs_recalculation_works_the_rate_out_every_30_seconds():
     assert updated(**{"E:SIMULATION TIME": due, "AUTOPILOT VERTICAL HOLD": 0}) == []
 
 
+def test_vnvs_recalculation_eases_toward_the_selected_altitude_either_way():
+    # within 100 ft of it: 300 ft/min up to one above, down to one below, but level (0) in a climb too slow (below 1.3
+    # times the stall speed, 78 kt here), then stop
+    _, update = parts.follow()
+    due, stop = NOW + 31, (f"L:{parts.VNV_ACTIVE}", 0)
+    for case, eased in ((flight(4920, 5000, gps=10, ias=120), 300), (flight(4920, 5000, gps=10, ias=70), 0),
+                        (flight(5080, 5000, gps=10, ias=120), -300), (flight(5080, 5000, gps=10, ias=70), -300),
+                        (flight(8000, 4000, 30, gps=20), -300),           # 30 kt or less over the ground
+                        (flight(3000, 7500, 25, gps=20), 300)):
+        assert run(update, {**case, **FOLLOWING, "E:SIMULATION TIME": due}) == [
+            stop, ("K:AP_VS_VAR_SET_ENGLISH", eased), (f"L:{parts.VNV_RATE}", eased),
+            (f"L:{parts.VNV_NEXT}", due + parts.VNV_INTERVAL)], case
+
+
 def test_the_c182t_vnv_takes_the_g1000_nxis_required_rate_first():
     # the NXi's VSR, rounded and clamped, when it descends at 300 ft/min or more; else the calculation, also for a
     # climb, where a VSR (a descent) does not apply
@@ -1558,7 +1544,7 @@ def test_actions_take_a_press_a_release_or_both():
     assert profile.actions({"release": "b", "long": "c"}) == {"onRelease": "b", "onLongRelease": "c"}
     assert profile.actions({"hold": "a"}) == {"onHold": "a"}
     for bad in ({}, {"repeat": "a"}):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="not a table entry"):
             profile.actions(bad)
 
 
@@ -1631,24 +1617,28 @@ def test_compatibility_md_lists_the_touchscreen_functions(key, unit):
 
 
 # ---------------- the project ----------------
-ITEM = ("GUID", "Active", "Name", "Type", "Controller", "Device", "button")
+# the keys in the order MobiFlight writes them (Project.cs, PersistedProject; the items' JSON properties as
+# Newtonsoft writes them), a button's events those that send something
+ITEM = ("button", "Device", "GUID", "Active", "Name", "Type", "Controller")
 BUTTON = ("onPress", "onRelease", "onLongRelease", "onHold", "LongReleaseDelay", "HoldDelay", "RepeatDelay")
 
 
 @TABLE
 def test_the_project_has_the_structure_mobiflight_reads(key):
-    # MobiFlight 11.3.1: Project (Name, Sim, Features, Aircraft, ConfigFiles, "_version" 0.10), an embedded
+    # MobiFlight 11.3.1.4 and newer: Project (Name, ConfigFiles, Sim, Aircraft, Features, "_version" 0.11), an embedded
     # ConfigFile, InputConfigItem with Controller {Name, Serial} and Device {Type Button, Name "Button N"},
-    # ButtonInputConfig, MSFS2020CustomInputAction {Command} with the table's code; a part's project as a profile's
+    # ButtonInputConfig, MSFS2020CustomInputAction {Command, PresetId ""} with the table's code, each in the order
+    # of MobiFlight's keys; a part's project as a profile's
     table = TABLES[key]
     project = json.loads(profile.dumps(profile.build(table, PANEL)))
-    assert tuple(project) == ("Name", "Sim", "Features", "Aircraft", "ConfigFiles", "_version")
-    assert project["_version"] == "0.10" and project["Sim"] == "msfs" and project["Aircraft"] == []
+    assert tuple(project) == ("Name", "ConfigFiles", "Sim", "Aircraft", "Features", "_version")
+    assert project["_version"] == "0.11" and project["Sim"] == "msfs" and project["Aircraft"] == []
     assert project["Features"] == {"FSUIPC": False, "ProSim": False}
     [config_file] = project["ConfigFiles"]
     label = f"Avionics Panel: {table.TITLE}" if hasattr(table, "KIND") else "Avionics Panel"   # a part: its tab
+    assert tuple(config_file) == ("Label", "ReferenceOnly", "EmbedContent", "ConfigItems")
     assert {k: v for k, v in config_file.items() if k != "ConfigItems"} == {
-        "Label": label, "FileName": None, "ReferenceOnly": False, "EmbedContent": True}
+        "Label": label, "ReferenceOnly": False, "EmbedContent": True}
     serials = {serial: device for device, (_, serial) in PANEL.items()}
     numbers = {(device, BM.BUTTON[device][name] + 1): name for device in (1, 2) for name in BM.DEVICE[device]}
     seen = set()
@@ -1662,14 +1652,13 @@ def test_the_project_has_the_structure_mobiflight_reads(key):
         assert number <= BM.SIZE[device] and (device, number) not in seen
         seen.add((device, number))
         button = item["button"]
-        assert tuple(button) == BUTTON and (button["LongReleaseDelay"], button["HoldDelay"]) == (350, 350)
-        assert button["RepeatDelay"] == 0 and button["onHold"] is None
         entry = profile.actions(table.DEVICE[device][numbers[device, number]])
-        events = ("onPress", "onRelease", "onLongRelease")
-        assert {event: act["Command"] for event in events if (act := button[event])} == entry
+        assert tuple(button) == tuple(b for b in BUTTON if b in entry or not b.startswith("on"))
+        assert (button["LongReleaseDelay"], button["HoldDelay"], button["RepeatDelay"]) == (350, 350, 0)
+        assert {event: button[event]["Command"] for event in entry} == entry
         for event in entry:
-            assert tuple(button[event]) == ("Type", "Command")
-            assert button[event]["Type"] == "MSFS2020CustomInputAction"
+            assert button[event] == {"Command": entry[event], "PresetId": "", "Type": "MSFS2020CustomInputAction"}
+            assert tuple(button[event]) == ("Command", "PresetId", "Type")
     assert len(seen) == len(table.DEVICE[1]) + len(table.DEVICE[2])         # every row of the table, no other
     assert len({item["GUID"] for item in config_file["ConfigItems"]}) == len(config_file["ConfigItems"])
 
@@ -1714,16 +1703,42 @@ def test_release_events_are_written():
                   2: {"ENT": {"release": h("AS1000_MFD_ENT_Push")}}}
     first, second = items(profile.build(Family, PANEL))
     assert first["Name"] == "AP: TEST_KEY"
-    assert first["button"]["onRelease"] == {"Type": "MSFS2020CustomInputAction", "Command": "4 (>K:TEST_KEY)"}
-    assert second["Name"] == "ENT, unit 2: AS1000_MFD_ENT_Push" and second["button"]["onPress"] is None
+    assert first["button"]["onRelease"] == {"Command": "4 (>K:TEST_KEY)", "PresetId": "",
+                                            "Type": "MSFS2020CustomInputAction"}
+    assert second["Name"] == "ENT, unit 2: AS1000_MFD_ENT_Push" and "onPress" not in second["button"]
     assert second["Device"]["Name"] == "Button 10"
 
 
 def test_serials():
-    assert profile.serial("JS-9C35F3D0-667E-11F1-8001-444553540000") == PANEL[1][1]
-    for bad in ("9c35f3d0-667e-11f1-8001-444553540000", "JS-{9c35f3d0-667e-11f1-8001-444553540000}", "JS-x"):
-        with pytest.raises(ValueError):
+    # the GUID in lower case as .NET prints it, and JS- in upper case, either given in any case
+    for given in ("JS-9C35F3D0-667E-11F1-8001-444553540000", "js-9c35f3d0-667e-11f1-8001-444553540000",
+                  "Js-9C35F3D0-667E-11F1-8001-444553540000"):
+        assert profile.serial(given) == PANEL[1][1], given
+    for bad in ("9c35f3d0-667e-11f1-8001-444553540000", "JS-{9c35f3d0-667e-11f1-8001-444553540000}", "JS-x",
+                "JS-9c35f3d0-667e-11f1-8001-44455354000g"):
+        with pytest.raises(ValueError, match="not a joystick serial"):
             profile.serial(bad)
+
+
+def test_the_project_is_as_mobiflight_saves_it(tmp_path):
+    # its layout as MobiFlight writes it (Newtonsoft's Formatting.Indented on Windows): two spaces, CRLF, no newline at
+    # the end, no BOM, any character as it is; and so the command line writes it, on any system
+    project = build()
+    text = profile.dumps(project)
+    assert text.startswith('{\r\n  "Name": "Avionics Panel: G1000 NXi",\r\n  "ConfigFiles": [\r\n')
+    assert text.endswith("\r\n}") and "\n" not in text.replace("\r\n", "") and json.loads(text) == project
+    assert "×" in profile.dumps({"x": "×"}) and "\\u" not in profile.dumps({"x": "×"})       # as it is, not \u00d7
+    out = tmp_path / "out.mfproj"
+    cli.main(["--family", "g1000", "--serials", PANEL[1][1], PANEL[2][1], "-o", str(out)])
+    raw = out.read_bytes()
+    assert raw == text.encode() and not raw.endswith(b"\n") and not raw.startswith(b"\xef\xbb\xbf")
+
+
+def test_a_project_escapes_the_characters_newtonsoft_does():
+    # U+0085, U+2028 and U+2029 as \u escapes, as MobiFlight writes them, any other character as it is
+    text = profile.dumps({"Name": "a\u0085b\u2028c\u2029d ⇆ ×"})
+    assert text == '{\r\n  "Name": "a\\u0085b\\u2028c\\u2029d ⇆ ×"\r\n}'
+    assert json.loads(text) == {"Name": "a\u0085b\u2028c\u2029d ⇆ ×"}
 
 
 # ---------------- the joysticks from a saved project ----------------
@@ -1832,7 +1847,7 @@ def report(err, key, controllers):
 def test_command_line_without_joysticks(tmp_path, capsys, monkeypatch, key):
     monkeypatch.chdir(tmp_path)
     cli.main(["--family", key])                     # as its download: avionics-panel-g1000.mfproj, as its card says
-    written = (tmp_path / f"avionics-panel-{key}.mfproj").read_text(encoding="utf-8")
+    written = (tmp_path / f"avionics-panel-{key}.mfproj").read_bytes().decode()   # CRLF and all
     assert written == profile.dumps(build(profile.UNBOUND, key))
     report(capsys.readouterr().err, key, profile.UNBOUND)
 
@@ -1841,7 +1856,7 @@ def test_command_line_without_joysticks(tmp_path, capsys, monkeypatch, key):
 def test_command_line_from_a_saved_project(tmp_path, capsys, monkeypatch, key):
     monkeypatch.chdir(tmp_path)
     cli.main(["--family", key, "--from", saved(tmp_path, (*PANEL[1], 83), (*PANEL[2], 10))])
-    assert (tmp_path / f"avionics-panel-{key}.mfproj").read_text(encoding="utf-8") == profile.dumps(build(key=key))
+    assert (tmp_path / f"avionics-panel-{key}.mfproj").read_bytes().decode() == profile.dumps(build(key=key))
     report(capsys.readouterr().err, key, PANEL)
 
 
@@ -1860,13 +1875,13 @@ def test_the_project_read_is_never_written_over(tmp_path, capsys, monkeypatch):
 def test_command_line_with_serials(tmp_path):
     out = tmp_path / "out.mfproj"
     cli.main(["--family", "g1000", "--serials", PANEL[1][1], PANEL[2][1].upper(), "-o", str(out)])
-    assert out.read_text(encoding="utf-8") == profile.dumps(build())
+    assert out.read_bytes().decode() == profile.dumps(build())
 
 
 def test_command_line_with_a_vfr_code(tmp_path):
     out = tmp_path / "out.mfproj"
     cli.main(["--family", "gns", "--vfr", "1200", "-o", str(out)])
-    assert out.read_text(encoding="utf-8") == profile.dumps(profile.build(FAMILIES["gns"], profile.UNBOUND, "1200"))
+    assert out.read_bytes().decode() == profile.dumps(profile.build(FAMILIES["gns"], profile.UNBOUND, "1200"))
     assert '"1200 sp0 (A:TRANSPONDER CODE:1, number) l0 == if{' in out.read_text(encoding="utf-8")
 
 
@@ -1878,7 +1893,7 @@ def test_the_stamp_goes_in_the_name_alone(tmp_path):
     assert {**stamped, "Name": plain["Name"]} == plain
     out = tmp_path / "out.mfproj"
     cli.main(["--family", "g1000", "--stamp", "2026-11-14, 5d1c305", "-o", str(out)])
-    assert out.read_text(encoding="utf-8") == profile.dumps(stamped)
+    assert out.read_bytes().decode() == profile.dumps(stamped)
 
 
 def test_the_command_line_stamps_with_the_commit_of_version_py(tmp_path, monkeypatch):
@@ -2144,7 +2159,7 @@ def test_command_line_with_parts(tmp_path):
     cli.main(["--autopilot", "kap140", "--cockpit", "g1000", "--navigator", "g1000", "-o", str(out)])
     whole = part.compose("KAP 140 autopilot, G1000 NXi cockpit, G1000 NXi navigator", AUTOPILOTS["kap140"],
                          COCKPITS["g1000"], NAVIGATORS["g1000"])
-    assert out.read_text(encoding="utf-8") == profile.dumps(profile.build(whole))
+    assert out.read_bytes().decode() == profile.dumps(profile.build(whole))
     assert profile.build(whole)["ConfigFiles"][0]["ConfigItems"][0]["Controller"] == {
         "Name": "Avionics Panel", "Serial": "JS-device-1"}
     cli.main(["--autopilot", "kap140", "--cockpit", "bendix-king", "--unit1", "gtn750-tds1", "--unit2", "none",
@@ -2172,16 +2187,19 @@ def test_an_output_takes_its_place_only_once_written(tmp_path):
     # through a new file in the same folder: the old one stays until the new one is whole, and the new one has the
     # mode open() would give it, or the old one's
     out = tmp_path / "x.mfproj"
-    out.write_text("old")
-    with pytest.raises(RuntimeError), cli.replacing(str(out)) as f:
-        f.write("half")
-        raise RuntimeError
-    assert os.listdir(tmp_path) == ["x.mfproj"] and out.read_text() == "old"
+    out.write_text("old", encoding="utf-8")
+    def half_written():
+        with cli.replacing(str(out)) as f:
+            f.write("half")
+            raise RuntimeError
+    with pytest.raises(RuntimeError):
+        half_written()
+    assert os.listdir(tmp_path) == ["x.mfproj"] and out.read_text(encoding="utf-8") == "old"
     with cli.replacing(str(out)) as f:
         f.write("new")
     mask = os.umask(0)
     os.umask(mask)
-    assert os.listdir(tmp_path) == ["x.mfproj"] and out.read_text() == "new"
+    assert os.listdir(tmp_path) == ["x.mfproj"] and out.read_text(encoding="utf-8") == "new"
     if os.name != "nt":
         assert out.stat().st_mode & 0o777 == 0o666 & ~mask
         out.chmod(0o640)
@@ -2190,16 +2208,55 @@ def test_an_output_takes_its_place_only_once_written(tmp_path):
         assert out.stat().st_mode & 0o777 == 0o640
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no umask on Windows")
+def test_a_new_output_takes_the_mode_of_the_umask(tmp_path):
+    # as open() would make it, whatever the umask: not mkstemp()'s rw-------; the new file in the folder until then
+    # is a hidden .mobiflight-*.tmp
+    mask = os.umask(0o027)
+    try:
+        with cli.replacing(str(tmp_path / "x.mfproj")) as f:
+            (new,) = os.listdir(tmp_path)
+            assert new.startswith(".mobiflight-") and new.endswith(".tmp")
+            f.write("x\r\n")
+    finally:
+        os.umask(mask)
+    assert (tmp_path / "x.mfproj").stat().st_mode & 0o777 == 0o640
+    assert (tmp_path / "x.mfproj").read_bytes() == b"x\r\n"                 # its newlines as written
+
+
+def test_a_file_open_elsewhere_on_windows_is_replaced_once_let_go(monkeypatch):
+    # Windows refuses to replace a file another program has open; replacing() tries again RETRIES times, elsewhere not
+    tried, refusals = [], [2]
+
+    def replace(new, path):
+        tried.append((new, path))
+        if len(tried) <= refusals[0]:
+            raise PermissionError(13, "in use", path)
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(profile.time, "sleep", lambda seconds: None)
+    for name, refused, raised, tries in (("nt", 2, False, 3), ("nt", 99, True, profile.RETRIES),
+                                         ("posix", 2, True, 1)):
+        tried.clear()
+        refusals[0] = refused
+        monkeypatch.setattr(os, "name", name)
+        if raised:
+            with pytest.raises(PermissionError, match="in use"):
+                profile._replace("new", "x.mfproj")
+        else:
+            profile._replace("new", "x.mfproj")
+        assert tried == [("new", "x.mfproj")] * tries, (name, refused)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="symbolic links need rights on Windows")
 def test_an_output_through_a_link_replaces_the_file_it_points_to(tmp_path):
     # as a project linked into MobiFlight's folder: the link stays and MobiFlight reads the new project
     (tmp_path / "mobiflight").mkdir()
     real, link = tmp_path / "mobiflight" / "g1000.mfproj", tmp_path / "g1000.mfproj"
-    real.write_text("old")
+    real.write_text("old", encoding="utf-8")
     link.symlink_to(real)
     with cli.replacing(str(link)) as f:
         f.write("new")
-    assert link.is_symlink() and real.read_text() == "new"
+    assert link.is_symlink() and real.read_text(encoding="utf-8") == "new"
     assert sorted(os.listdir(tmp_path / "mobiflight")) == ["g1000.mfproj"]
 
 
@@ -2209,7 +2266,7 @@ def test_a_write_error_names_the_file_asked_for(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "out.mfproj").mkdir()
     for path in (os.path.join("missing", "x.mfproj"), "out.mfproj"):
-        with pytest.raises(OSError) as error, cli.replacing(path) as f:
+        with pytest.raises(OSError, match=r"x\.mfproj|out\.mfproj") as error, cli.replacing(path) as f:
             f.write("x")
         assert error.value.filename == path and error.value.filename2 is None, path
     assert os.listdir(tmp_path) == ["out.mfproj"]
@@ -2273,9 +2330,19 @@ def test_command_line_errors_with_parts(tmp_path, monkeypatch, capsys, args, err
     assert not os.listdir(tmp_path)
 
 
-def test_one_navigator_named_by_unit_goes_in_both_units(tmp_path):
+def test_one_navigator_named_by_unit_goes_in_both_units():
     # PMS50 names its GTN by the COM it is on (GTN750_, GTN750_2_): a GTN 750 in each unit works one each, where two
     # of any other navigator would share every code
+    def every_code(one):
+        return {code for table in one.DEVICE.values() for entry in table.values()
+                for code in profile.actions(entry).values()}
+    for unit in sorted(UNIT_NAVIGATORS):
+        assert bool(every_code(UNIT_NAVIGATORS[unit](1)) & every_code(UNIT_NAVIGATORS[unit](2))) == \
+            ("pms50" not in unit), unit
+
+
+def test_the_command_line_takes_one_navigator_named_by_unit_in_both_units(tmp_path):
+    # the GTN 750 of PMS50 in each unit, which the command line refuses for any other navigator (cli.codes())
     out = tmp_path / "x.mfproj"
     cli.main(["--autopilot", "kap140", "--cockpit", "bendix-king", "--unit1", "gtn750-pms50", "--unit2",
               "gtn750-pms50", "-o", str(out)])
@@ -2290,7 +2357,7 @@ def sent(sim, key="g1000", swapped=False):
     """The codes MobiFlight sends for what it saw go down on both joysticks, in order per device (an unmapped
     button sends none); swapped: with the project's two joysticks bound the wrong way round"""
     by_button = {(item["Controller"]["Serial"], item["Device"]["Name"]): item["button"]["onPress"]["Command"]
-                 for item in items(build(key=key)) if item["button"]["onPress"]}
+                 for item in items(build(key=key)) if "onPress" in item["button"]}
     assert sim.held(1) == [] and sim.held(2) == []
     out = ([], [])
     for device in (1, 2):

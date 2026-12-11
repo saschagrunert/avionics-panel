@@ -178,8 +178,8 @@ def row(card, title, buttons, shifted):
 FONTS = ('"Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", '
          '"Bahnschrift SemiCondensed", Arial, sans-serif')
 DENSE = 7000                     # the characters a card holds at most in its usual type (the Bonanza's: about 8000)
-# the style of the card, and of the IFR-1's pages in the ifr1-mobiflight repository: A4 landscape, condensed type,
-# the header, the tables and the reasons below
+# the style of the card (A4 landscape), and of the IFR-1's pages in the ifr1-mobiflight repository, which may set
+# their own page size: condensed type, the header, the tables and the reasons below
 PAGE_STYLE = """@page { size: A4 landscape; margin: 7mm; }
 :root { --ink: #1b1b1b; --soft: #6b6b6b; --line: #c9c9c9; --amber: #a35f00; --paper: #ffffff; }
 * { box-sizing: border-box; }

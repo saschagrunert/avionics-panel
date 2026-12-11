@@ -15,7 +15,10 @@ from MobiFlight's presets. Or map the buttons by hand: [Two joysticks](#two-joys
 ## Generated profiles
 
 Ready projects for MSFS 2024 and MobiFlight 11.2 or newer map both joysticks, for one avionics family or one
-aircraft each. The steps below follow MobiFlight 11.3. The profiles to download:
+aircraft each. They are written as MobiFlight 11.3.1.4 and newer save a project (schema 0.11), so a project
+saved again in MobiFlight differs only where you changed it; MobiFlight 11.2 to 11.3.1.3 open them as they
+are, noting only in their log that they are newer, and save them as schema 0.10. The steps below follow
+MobiFlight 11.3. The profiles to download:
 
 - [G1000 NXi](#g1000-nxi): [avionics-panel-g1000.mfproj][g1000]
 - [GFC 500 and G3X Touch](#gfc-500-and-g3x-touch): [avionics-panel-g3x.mfproj][g3x]
@@ -408,10 +411,11 @@ has nothing that runs on its own, so there the rate stays as set until you press
    engages, so press VNV again after engaging it.
 3. With the IFR-1's profile running, VNV works the rate out anew every 30 s from where you are, so a change of
    speed or wind, or a turn, is taken up. It stops recalculating when VS ends (the altitude captured, another
-   mode), when you change the rate yourself (the AP rings, UP and DN), and with 100 ft or less to go or no
-   distance left (the waypoint passed), first easing a descent to 300 ft/min or levelling a climb off. The
-   IFR-1's AP VS light blinks while VNV recalculates. Without the IFR-1's profile, press VNV again now and
-   then.
+   mode), when you change the rate yourself (the AP rings, UP and DN), and with 100 ft or less to go, no
+   distance left (the waypoint passed) or 30 knots or less over the ground (in the C182T, not while the NXi
+   gives a required descent, below), first setting 300 ft/min toward the selected altitude, up or down (0
+   ft/min in a climb too slow, below); the autopilot's capture then ends the climb or descent. The IFR-1's AP
+   VS light blinks while VNV recalculates. Without the IFR-1's profile, press VNV again now and then.
 
 Neither autopilot minds the airspeed in VS, so VNV guards it with the aircraft's own speeds from the sim: it
 starts a climb only at 1.3 times the stall speed (`DESIGN SPEED VS1`) or faster, and a descent only below 95 %
@@ -448,6 +452,8 @@ panel's project alone, press VNV again in VS. To check there:
   altitude's capture and a climb below 1.3 times the stall speed, which levels off first. Whether the KAS 297B
   and the KAP 140 take a rate set from outside while already in VS.
 - A climb: VNV with the selected altitude above starts VS up, and the KAS 297B captures the altitude at the top.
+- The end of a recalculation: within 100 ft, with no distance left or at 30 knots or less it sets 300 ft/min
+  toward the selected altitude, up or down, and the KAS 297B or KAP 140 then captures the altitude.
 - That the selected altitude is the sim's first autopilot altitude (`AUTOPILOT ALTITUDE LOCK VAR:1`) in the
   KAP 140 and the KAS 297B, also in ALT hold, where the sim's KAP 140 holds its altitude in the second. If VNV
   does nothing in ALT hold after you set a lower altitude, it is not.
