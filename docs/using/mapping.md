@@ -227,7 +227,14 @@ ADF, a KT 76 transponder and a KMA 28 audio panel, as in the Cessna 172 Skyhawk 
 drives KX 155/165 radios without a GNS; the FMS keys, CDI, OBS and the RANGE turn then do nothing, and the
 RANGE knob tilted up and down still sets the COM volume. With another autopilot the autopilot keys do nothing:
 map them in the project by hand. Two GNS of the same type, two GNS 430 for example, are not covered: the
-profile's events cannot tell the two apart. Differences from the real units:
+profile's events cannot tell the two apart. The sim has two KAP 140s, each deaf to the other's events:
+KAP140.js, which takes `H:KAP140_Push_AP` and the like, and a newer one, as in WB Sim's Cessna 172 Classic
+(Carenado's C182T is taken to have it too), which takes `H:KAP140_AP_PRESS` as a key goes down and
+`H:KAP140_AP_RELEASE` as it comes up, and `H:KAP140_KNOB_INNER_INC` and the like for the knob (HubHop's
+presets list both). The profile's KAP 140 keys and altitude knob send both kinds, so either takes them. A
+KAP 140 that took both would step twice on a detent and on UP and DN, and turn a mode on and off again on AP,
+ALT, HDG, NAV, APR and REV: a mode key that does nothing may take both kinds, or neither. Differences from the
+real units:
 
 - The ALT/HDG knob sets the KAP 140's altitude and the heading bug, and its push syncs the bug to the heading,
   as on the G1000. With SHIFT it sets the course of NAV 1 and the altimeter, not the KAP 140's own BARO.
@@ -378,15 +385,15 @@ Cheat sheet: [Carenado C182T](aircraft/carenado-c182t.md).
 
 Carenado's CT182T Skylane with the G1000 and the KAP 140. Both are taken to be the sim's own: its product
 pages name the "default MSFS G1000" and the "default KAP140" autopilot, and in MSFS 2024 that G1000 is Working
-Title's NXi, as users report; that its KAP 140 takes the sim's KAP 140 events is assumed. The profile has the
-KAP 140's keys and altitude knob as in the [GNS profile](#gns-530430), the G1000's cockpit and navigator as in
-the [G1000 NXi profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with
-SHIFT sets the PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims all its panel lights
-with one knob: the outer ring steps its four dimmers alike (two potentiometers, the panel and the pedestal),
-in steps of 5 %, the inner ring dims its two cabin lights together, and the cabin light push turns them
-fully on or off, as a project the C182T is flown with sets them. VNV and SHIFT, VNV are the vertical
-speed calculator, as in the GNS profile; VNV takes the NXi's required vertical speed first
-([VNV without VNAV](#vnv-without-vnav)).
+Title's NXi, as users report. Its KAP 140 takes none of KAP140.js's events in MSFS 2024, and is taken to be
+the newer KAP 140, whose events the profile sends too. The profile has the KAP 140's keys and altitude knob as
+in the [GNS profile](#gns-530430), the G1000's cockpit and navigator as in the [G1000 NXi
+profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with SHIFT sets the
+PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims all its panel lights with one knob:
+the outer ring steps its four dimmers alike (two potentiometers, the panel and the pedestal), in steps of 5 %,
+the inner ring dims its two cabin lights together, and the cabin light push turns them fully on or off, as a
+project the C182T is flown with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in the GNS
+profile; VNV takes the NXi's required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
 
 Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as in the GNS profile).
 
