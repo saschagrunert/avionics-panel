@@ -388,20 +388,20 @@ pages name the "default MSFS G1000" and the "default KAP140" autopilot, and in M
 Title's NXi, as users report. Its KAP 140 is Carenado's own, though, and takes none of the sim's KAP 140
 events: the profile sends what its buttons and knob send, as the sim's Behaviors window shows their mouse
 code. A key toggles its input event (`B:AS1000_PFD_1_AP_1_Toggle`, `_HEADING_MODE_`, `_NAV_MODE_`,
-`_APPROACH_BUTTON_`, `_BACKCOURSE_BUTTON_`, `_ALTITUDE_BUTTON_`, `_VS_UP_` and `_VS_DN_Toggle`). The inner
-ring pulses the KAP 140's altitude wheel (`L:KASVsAltWheelUP` or `DN`) and turns the knob
-(`B:INSTRUMENT_INNER_Knob_Inc` or `_Dec`), and the outer ring steps the selected altitude 1000 ft
-(`B:AS1000_ControlPad_1_Altitude_1000_Inc` or `_Dec`). That UP, DN, NAV, APR, REV and ALT click their
-`_Toggle` as AP does is assumed: if one does nothing, its click sends another binding. VS, which the KAP 140
-has no key for, sends the sim's `AP_PANEL_VS_ON` as in the [GNS profile](#gns-530430), and so does VNV. The
-profile has the KAP 140's other uses as in the GNS profile, the G1000's cockpit and navigator as in the [G1000
-NXi profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with SHIFT sets the
-PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims its panel lights with one knob: the
-outer ring steps three dimmers alike (a potentiometer, the panel and the pedestal), in steps of 5 %, and sets
-the avionics dimmer (`LIGHTING_POTENTIOMETER_4`, which dims the G1000's displays) full; the inner ring dims its
-two cabin lights together, and the cabin light push turns them fully on or off, as a project the C182T is flown
-with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in the GNS profile; VNV takes the NXi's
-required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
+`_APPROACH_BUTTON_`, `_BACKCOURSE_BUTTON_` and `_ALTITUDE_BUTTON_Toggle`), but UP and DN push theirs
+(`B:AS1000_PFD_1_VS_UP_Push` and `_VS_DN_Push`). The inner ring pulses the KAP 140's altitude wheel
+(`L:KASVsAltWheelUP` or `DN`) and turns the knob (`B:INSTRUMENT_INNER_Knob_Inc` or `_Dec`), and the outer ring
+steps the selected altitude 1000 ft (`B:AS1000_ControlPad_1_Altitude_1000_Inc` or `_Dec`). That NAV, APR, REV
+and ALT click their `_Toggle` as AP does is assumed: if one does nothing, its click sends another binding. VS,
+which the KAP 140 has no key for, sends the sim's `AP_PANEL_VS_ON` as in the [GNS profile](#gns-530430), and
+so does VNV. The profile has the KAP 140's other uses as in the GNS profile, the G1000's cockpit and navigator
+as in the [G1000 NXi profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob
+with SHIFT sets the PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims its panel
+lights with one knob: the outer ring steps three dimmers alike (a potentiometer, the panel and the pedestal),
+in steps of 5 %, and sets the avionics dimmer (`LIGHTING_POTENTIOMETER_4`, which dims the G1000's displays)
+full; the inner ring dims its two cabin lights together, and the cabin light push turns them fully on or off,
+as a project the C182T is flown with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in
+the GNS profile; VNV takes the NXi's required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
 
 Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as in the GNS profile).
 
