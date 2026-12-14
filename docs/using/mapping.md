@@ -228,13 +228,13 @@ drives KX 155/165 radios without a GNS; the FMS keys, CDI, OBS and the RANGE tur
 RANGE knob tilted up and down still sets the COM volume. With another autopilot the autopilot keys do nothing:
 map them in the project by hand. Two GNS of the same type, two GNS 430 for example, are not covered: the
 profile's events cannot tell the two apart. The sim has two KAP 140s, each deaf to the other's events:
-KAP140.js, which takes `H:KAP140_Push_AP` and the like, and a newer one, as in WB Sim's Cessna 172 Classic
-(Carenado's C182T is taken to have it too), which takes `H:KAP140_AP_PRESS` as a key goes down and
-`H:KAP140_AP_RELEASE` as it comes up, and `H:KAP140_KNOB_INNER_INC` and the like for the knob (HubHop's
-presets list both). The profile's KAP 140 keys and altitude knob send both kinds, so either takes them. A
-KAP 140 that took both would step twice on a detent and on UP and DN, and turn a mode on and off again on AP,
-ALT, HDG, NAV, APR and REV: a mode key that does nothing may take both kinds, or neither. Differences from the
-real units:
+KAP140.js, which takes `H:KAP140_Push_AP` and the like, and a newer one, as in WB Sim's Cessna 172 Classic,
+which takes `H:KAP140_AP_PRESS` as a key goes down and `H:KAP140_AP_RELEASE` as it comes up, and
+`H:KAP140_KNOB_INNER_INC` and the like for the knob (HubHop's presets list both). The profile's KAP 140 keys
+and altitude knob send both kinds, so either takes them. A KAP 140 that took both would step twice on a detent
+and on UP and DN, and turn a mode on and off again on AP, ALT, HDG, NAV, APR and REV: a mode key that does
+nothing may take both kinds, or neither. Carenado's C182T takes neither: its profile sends that KAP 140's own
+events ([Carenado C182T](#carenado-c182t)). Differences from the real units:
 
 - The ALT/HDG knob sets the KAP 140's altitude and the heading bug, and its push syncs the bug to the heading,
   as on the G1000. With SHIFT it sets the course of NAV 1 and the altimeter, not the KAP 140's own BARO.
@@ -385,10 +385,17 @@ Cheat sheet: [Carenado C182T](aircraft/carenado-c182t.md).
 
 Carenado's CT182T Skylane with the G1000 and the KAP 140. Both are taken to be the sim's own: its product
 pages name the "default MSFS G1000" and the "default KAP140" autopilot, and in MSFS 2024 that G1000 is Working
-Title's NXi, as users report. Its KAP 140 takes none of KAP140.js's events in MSFS 2024, and is taken to be
-the newer KAP 140, whose events the profile sends too. The profile has the KAP 140's keys and altitude knob as
-in the [GNS profile](#gns-530430), the G1000's cockpit and navigator as in the [G1000 NXi
-profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with SHIFT sets the
+Title's NXi, as users report. Its KAP 140 is Carenado's own, though, and takes none of the sim's KAP 140
+events: the profile sends what its buttons and knob send, as the sim's Behaviors window shows their mouse
+code. A key toggles its input event (`B:AS1000_PFD_1_AP_1_Toggle`, `_HEADING_MODE_`, `_NAV_MODE_`,
+`_APPROACH_BUTTON_`, `_BACKCOURSE_BUTTON_`, `_ALTITUDE_BUTTON_`, `_VS_UP_` and `_VS_DN_Toggle`). The inner
+ring pulses the KAP 140's altitude wheel (`L:KASVsAltWheelUP` or `DN`) and turns the knob
+(`B:INSTRUMENT_INNER_Knob_Inc` or `_Dec`), and the outer ring steps the selected altitude 1000 ft
+(`B:AS1000_ControlPad_1_Altitude_1000_Inc` or `_Dec`). That UP, DN, NAV, APR, REV and ALT click their
+`_Toggle` as AP does is assumed: if one does nothing, its click sends another binding. VS, which the KAP 140
+has no key for, sends the sim's `AP_PANEL_VS_ON` as in the [GNS profile](#gns-530430), and so does VNV. The
+profile has the KAP 140's other uses as in the GNS profile, the G1000's cockpit and navigator as in the [G1000
+NXi profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with SHIFT sets the
 PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims all its panel lights with one knob:
 the outer ring steps its four dimmers alike (two potentiometers, the panel and the pedestal), in steps of 5 %,
 the inner ring dims its two cabin lights together, and the cabin light push turns them fully on or off, as a
