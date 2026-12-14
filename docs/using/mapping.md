@@ -396,11 +396,12 @@ ring pulses the KAP 140's altitude wheel (`L:KASVsAltWheelUP` or `DN`) and turns
 has no key for, sends the sim's `AP_PANEL_VS_ON` as in the [GNS profile](#gns-530430), and so does VNV. The
 profile has the KAP 140's other uses as in the GNS profile, the G1000's cockpit and navigator as in the [G1000
 NXi profile](#g1000-nxi), with the same differences from the real units. The ALT/HDG knob with SHIFT sets the
-PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims all its panel lights with one knob:
-the outer ring steps its four dimmers alike (two potentiometers, the panel and the pedestal), in steps of 5 %,
-the inner ring dims its two cabin lights together, and the cabin light push turns them fully on or off, as a
-project the C182T is flown with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in the GNS
-profile; VNV takes the NXi's required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
+PFD's CRS and BARO knobs, and the heading bug is the sim's. The C182T dims its panel lights with one knob: the
+outer ring steps three dimmers alike (a potentiometer, the panel and the pedestal), in steps of 5 %, and sets
+the avionics dimmer (`LIGHTING_POTENTIOMETER_4`, which dims the G1000's displays) full; the inner ring dims its
+two cabin lights together, and the cabin light push turns them fully on or off, as a project the C182T is flown
+with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in the GNS profile; VNV takes the NXi's
+required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
 
 Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as in the GNS profile).
 
