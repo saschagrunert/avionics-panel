@@ -60,8 +60,8 @@ def receive(com):
 # VFR toggles the VFR code: from another code it keeps that code in L:AvionicsPanel_Squawk (its digits), squawks the
 # VFR code and selects ALT (alt: the code that selects it); on the VFR code it squawks the code kept, once, as a GTX
 # 327's VFR key does, and leaves the mode as it is. The VFR code goes to register 0 at the start, so it stands in the
-# code once (docs/using/mapping.md: change it there; the IFR-1's docs/setup.md). L:AvionicsPanel_Squawk_Kept says a
-# code is kept (0000 is a code too), in this flight (kept()).
+# code once (docs/using/mapping.md: change it there). L:AvionicsPanel_Squawk_Kept says a code is kept (0000 is a code
+# too), in this flight (kept()).
 ALT = "4 (>A:TRANSPONDER STATE:1, Enum)"         # the simulator's mode ALT (XPDR_MODE below)
 CODE = "(A:TRANSPONDER CODE:1, number)"          # the squawk's digits, 1200 for 1200
 _KEPT, _KEEPS = "AvionicsPanel_Squawk", "AvionicsPanel_Squawk_Kept"

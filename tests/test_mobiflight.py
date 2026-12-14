@@ -1031,7 +1031,6 @@ TOGGLED_STD = sorted(key for key in FAMILIES if FAMILIES[key].DEVICE[1]["BARO_ST
 def test_std_names_the_altimeter():
     # BAROMETRIC_STD_PRESSURE takes the index of the altimeter (the SDK): the first one; the G3X Touch sends it
     # alone, the Bendix/King cockpits as STD_TOGGLE does (below), the Bonanza to both its altimeters
-    # (the ifr1-mobiflight repository's test_bonanza_baro_steps_and_restores_both_altimeters)
     assert TOGGLED_STD == ["gns", "gtn"]
     assert run(FAMILIES["g3x"].DEVICE[1]["BARO_STD"]) == [("K:BAROMETRIC_STD_PRESSURE", 1)]
 

@@ -1,4 +1,4 @@
-"""The simulator's RPN for the tests (tests/test_mobiflight.py, and the ifr1-mobiflight repository's copy): a code's
+"""The simulator's RPN for the tests (tests/test_mobiflight.py): a code's
 tokens, what it sets, a run of it on given variables, the checks every generated code passes: well_formed() and
 every_path(), and the unit each variable is read in (unit())."""
 import itertools

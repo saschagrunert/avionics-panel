@@ -31,9 +31,9 @@ MobiFlight 11.3. The profiles to download:
 - [COWS DA40](#cows-da40), the G1000 NXi with its autopilot: [avionics-panel-cows-da40.mfproj][da40]
 - [Carenado C182T](#carenado-c182t), the G1000 with the KAP 140: [avionics-panel-carenado-c182t.mfproj][c182t]
 
-For other avionics, join [avionics parts](#avionics-parts) instead. Each profile also comes for the Octavi
-IFR-1, in the repository [ifr1-mobiflight][ifr1]. Each profile has a cheat sheet, the panel with what every
-control does in that aircraft ([Aircraft](aircraft/README.md)), and a [quick-reference
+For other avionics, join [avionics parts](#avionics-parts) instead. Profiles for the Octavi IFR-1, begun
+from these, are a separate project: [ifr1-mobiflight][ifr1]. Each profile has a cheat sheet, the panel with
+what every control does in that aircraft ([Aircraft](aircraft/README.md)), and a [quick-reference
 card](#quick-reference-cards) with the events each control sends. MobiFlight can show the buttons by their
 names ([Button names in MobiFlight](#button-names-in-mobiflight)). The downloads are on the release [Latest
 build][rolling]. To use one:
@@ -402,9 +402,8 @@ Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as 
 The KAP 140 and the KFC 150 with the KAS 297B have no VNAV, and a GNS or GTN drives none through them. In the
 GNS, GTN, Black Square Bonanza and Carenado C182T profiles and the `kap140` and `kfc150` autopilot parts, VNV
 is a vertical speed calculator instead: one press works out the vertical speed that reaches the selected
-altitude at the active waypoint, up or down, and sets it. With the IFR-1's profile ([ifr1-mobiflight][ifr1])
-running too, it then recalculates every 30 s, which gets close to following a path; the panel's project alone
-has nothing that runs on its own, so there the rate stays as set until you press VNV again.
+altitude at the active waypoint, up or down, and sets it. The panel's project has nothing that runs on its
+own, so the rate stays as set until you press VNV again.
 
 1. Set the altitude to reach with the ALT/HDG knob, as usual, and make the fix where you want to reach it the
    navigator's active waypoint: D→ to it, or fly the flight plan's leg to it.
@@ -416,13 +415,14 @@ has nothing that runs on its own, so there the rate stays as set until you press
    and then presses VS ENG, when the autopilot is engaged, not in VS and not on a glideslope, all on press.
    With the autopilot off, VNV only sets the rate; an autopilot may take the present vertical speed when it
    engages, so press VNV again after engaging it.
-3. With the IFR-1's profile running, VNV works the rate out anew every 30 s from where you are, so a change of
-   speed or wind, or a turn, is taken up. It stops recalculating when VS ends (the altitude captured, another
+3. The tables also hold a recalculation (`parts.follow()`) for a profile that runs code over and over, which
+   the panel's project does not. Run so, VNV works the rate out anew every 30 s from where you are, so a change
+   of speed or wind, or a turn, is taken up. It stops recalculating when VS ends (the altitude captured, another
    mode), when you change the rate yourself (the AP rings, UP and DN), and with 100 ft or less to go, no
    distance left (the waypoint passed) or 30 knots or less over the ground (in the C182T, not while the NXi
    gives a required descent, below), first setting 300 ft/min toward the selected altitude, up or down (0
-   ft/min in a climb too slow, below); the autopilot's capture then ends the climb or descent. The IFR-1's AP
-   VS light blinks while VNV recalculates. Without the IFR-1's profile, press VNV again now and then.
+   ft/min in a climb too slow, below); the autopilot's capture then ends the climb or descent. With the
+   panel's project, press VNV again now and then.
 
 Neither autopilot minds the airspeed in VS, so VNV guards it with the aircraft's own speeds from the sim: it
 starts a climb only at 1.3 times the stall speed (`DESIGN SPEED VS1`) or faster, and a descent only below 95 %
@@ -450,9 +450,9 @@ smaller one, as for a constraint far ahead, VNV works the rate out itself. The N
 next altitude constraint of its flight plan, which may lie above the selected altitude: VNV holds that rate
 past the constraint's fix too, so press VNV again there.
 
-The Bonanza's VNV has been flown with the IFR-1: from ALT hold, VS engaged at the KAS 297B's former rate and a
-second press set VNV's. The IFR-1's profile now sets the rate again itself a second after the press; with the
-panel's project alone, press VNV again in VS. To check there:
+The Bonanza's VNV has been flown with the IFR-1's profile of the time: from ALT hold, VS engaged at the KAS
+297B's former rate and a second press set VNV's. With the panel's project, press VNV again in VS. To check
+there:
 
 - The recalculation: every 30 s the rate set follows the distance and ground speed; setting the rate with the
   AP rings (within 5 s of VS engaging or a tap of their push, or with ⇆ held) stops it, and so do the
