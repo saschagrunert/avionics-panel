@@ -20,6 +20,6 @@ The profile:
 [Mapping](../mapping.md#gfc-500-and-g3x-touch). What each control sends, as MobiFlight lists it: the
 [card](https://saschagrunert.de/avionics-panel/cards/avionics-panel-g3x-card.html).
 
-The same profile for the Octavi IFR-1, with its card and cheat sheet: [ifr1-mobiflight][ifr1].
+A profile for the Octavi IFR-1, begun from this one, with its card and cheat sheet: [ifr1-mobiflight][ifr1].
 
 [ifr1]: https://github.com/saschagrunert/ifr1-mobiflight

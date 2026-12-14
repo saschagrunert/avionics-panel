@@ -10,7 +10,7 @@ from mobiflight import card, profile
 REPO = "https://github.com/saschagrunert/avionics-panel"
 # the 3D view on Pages, absolute, as the page opened from the zip has no view beside it
 VIEW = "https://saschagrunert.de/avionics-panel/"
-IFR1 = "https://github.com/saschagrunert/ifr1-mobiflight"    # the IFR-1's profiles, made from these tables
+IFR1 = "https://github.com/saschagrunert/ifr1-mobiflight"    # the IFR-1's profiles, begun from these tables
 
 
 def release(tag=None):

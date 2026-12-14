@@ -353,7 +353,7 @@ def test_the_index_links_every_page_and_project_of_every_profile():
     assert f'href="{cards.REPO}/blob/main/docs/using/mapping.md"' in page
     with open(os.path.join(profile.HERE, "..", "docs", "using", "mapping.md"), encoding="utf-8") as f:
         assert f"]: {cards.VIEW}cards/\n" in f.read()
-    # and the IFR-1's profiles, made from a copy of these tables elsewhere
+    # and the IFR-1's profiles, a separate project begun from these tables
     assert f'<a href="{cards.IFR1}">ifr1-mobiflight</a>' in page
 
 

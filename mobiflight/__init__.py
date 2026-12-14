@@ -9,7 +9,6 @@
 - card.py, sheet.py (its words in sheet_text.py) and cards.py: each profile's quick-reference card, cheat sheet and
   the index of them all; joystick.py: MobiFlight's joystick definition of the panel.
 
-The profiles for the Octavi IFR-1, with their cards and cheat sheets, are made in the ifr1-mobiflight repository
-(github.com/saschagrunert/ifr1-mobiflight) from a copy of the tables in families/ (without the parts alone) and of
-the parts of profile.py, card.py, sheet.py and sheet_text.py they take: a change to a table goes into both.
+The profiles for the Octavi IFR-1, with their cards and cheat sheets, are a separate project, ifr1-mobiflight
+(github.com/saschagrunert/ifr1-mobiflight): it began from these tables and has kept its own since 2026-12-14.
 """
