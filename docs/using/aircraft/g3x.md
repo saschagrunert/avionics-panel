@@ -9,7 +9,7 @@ Good to know:
 
 - Unit 1 is the PFD (or the only display), unit 2 the MFD; with one display the FMS keys do nothing in unit 2.
 - The FMS keys and knob are the G3X's bezel: D→, MENU, CLR as BACK, NRST and the right knob.
-- The BARO push only sets STD; leave it with the BARO ring.
+- STD (the BARO push) pressed again returns to the setting before.
 - UP and DN step the VS, IAS or pitch reference, not the altitude in ALT hold.
 
 The same sheet with the commit of the latest build in its title:

@@ -29,8 +29,8 @@ Profiles made for one aircraft, its own avionics and lighting:
 | Carenado C182T | [Carenado C182T](carenado-c182t.md) | G1000 NXi with the KAP 140 |
 | COWS DA40 | [COWS DA40](cows-da40.md) | G1000 NXi with its GFC 700 |
 
-How to install a profile: [Mapping](../mapping.md#generated-profiles). The cheat sheets of the same profiles
-for the Octavi IFR-1: [ifr1-mobiflight][ifr1]. What each control is meant for on any aircraft:
+How to install a profile: [Mapping](../mapping.md#generated-profiles). Profiles for the Octavi IFR-1, begun
+from these, with their cheat sheets: [ifr1-mobiflight][ifr1]. What each control is meant for on any aircraft:
 [Controls](../controls.md).
 
 [ifr1]: https://github.com/saschagrunert/ifr1-mobiflight

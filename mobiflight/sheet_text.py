@@ -153,7 +153,7 @@ BENDIX_KING = {
 G3X_COCKPIT = {
     "CRS_CTR": "centre a VOR or LOC course",
     "CRS": "course of the CDI; quick turn 10°",
-    "STD": "STD",
+    "STD": "STD; again: the setting before",
     "XPDR": "standby or ALT (G3X may pick ground mode)",
     **NO_DIMMERS,
 }
@@ -280,10 +280,10 @@ GTN_NAV = {
 GTN_UNIT2 = "unit 2 is the GTN 650Xi, with COM 2 / NAV 2"
 
 BONANZA_NAV = {
-    "CDI": "GPS or VLOC (GNS, HSI, MD41)",
+    "CDI": "GPS or VLOC (GNS, HSI, MD41, PMS50 GTN)",
     "OBS": "GNS OBS",
     "HOME": "GTN HOME",
-    "FPL": "FPL (GNS)",
+    "FPL": "FPL (GNS; PMS50 GTN: flight plan)",
     "VNAV": "VNAV (GNS 530, unit 1)",
     "DIRECT": "D→",
     "MSG": "MSG",

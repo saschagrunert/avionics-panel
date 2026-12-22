@@ -204,6 +204,16 @@ H:KAP140_REV_RELEASE
 H:KAP140_UP_PRESS
 H:KAP140_UP_RELEASE
 
+# PMS50's GTN (HubHop's presets of the GTN 750; the GTN 650's by analogy)
+H:GTN650_2_CDI
+H:GTN650_2_GoToPage-HOME-PageFlighPlan
+H:GTN650_CDI
+H:GTN650_GoToPage-HOME-PageFlighPlan
+H:GTN750_2_CDI
+H:GTN750_2_GoToPage-HOME-PageFlighPlan
+H:GTN750_CDI
+H:GTN750_GoToPage-HOME-PageFlighPlan
+
 # PMS50's GTN (PMS50's GTN750 events, which Black Square's guide follows)
 H:GTN650_2_BACK
 H:GTN650_2_DirectToPush

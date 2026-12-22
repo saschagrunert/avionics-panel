@@ -31,6 +31,7 @@ as they leave out the joysticks.
 import contextlib
 import errno
 import importlib.util
+import io
 import json
 import os
 import re
@@ -99,8 +100,8 @@ def actions(entry):
     return {EVENTS[event]: code for event, code in entry.items()}
 
 
-# what VNV keeps for its recalculation (parts.follow()): bookkeeping no pilot reads, left out of a code's name
-UNNAMED = (parts.VNV_ACTIVE, parts.VNV_RATE, parts.VNV_NEXT, parts.VNV_SETTLED)
+# what VNV keeps for the IFR-1's profiles (parts.descent()): bookkeeping no pilot reads, left out of a code's name
+UNNAMED = (parts.VNV_ACTIVE, parts.VNV_RATE, parts.VNV_NEXT)
 
 
 def label(code):
@@ -273,7 +274,15 @@ def replacing(path, binary=False):
     the new file under its own name beside it, to be removed by hand. On Windows, where a
     file another program has open (MobiFlight, an editor, a virus scanner) may not be replaced for a moment, it tries
     again a few times. An error in making the new file or in putting it in path's place names path as given, not the
-    new file, which the user never asked for. Text goes out as written, its newlines untranslated (dumps())."""
+    new file, which the user never asked for. Text goes out as written, its newlines untranslated (dumps()). A
+    device or a pipe there (/dev/null, /dev/stdout) is written to as it is, never replaced."""
+    text = {} if binary else {"encoding": "utf-8", "newline": ""}
+    if os.path.exists(path) and not os.path.isfile(path) and not os.path.isdir(path):
+        f = io.BytesIO() if binary else io.StringIO()     # a zip needs a file it can seek in
+        yield f
+        with open(path, "wb" if binary else "w", **text) as out:
+            out.write(f.getvalue())
+        return
     asked, path = path, os.path.realpath(path)
     if os.path.exists(path) and not os.access(path, os.W_OK):
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), asked)
@@ -282,7 +291,7 @@ def replacing(path, binary=False):
     except OSError as e:                             # as a folder that is not there
         raise OSError(e.errno, e.strerror, asked) from e
     try:
-        with os.fdopen(fd, "wb") if binary else os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+        with os.fdopen(fd, "wb" if binary else "w", **text) as f:
             yield f
             f.flush()
             os.fsync(f.fileno())
