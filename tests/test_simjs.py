@@ -483,19 +483,29 @@ def test_taps_behind_a_stalled_request_are_no_chord():
 
 
 def test_a_push_that_a_stalled_request_makes_late_is_held_as_long():
-    # FREQ in NAV, pressed while a request hangs for 700 ms and let go 1.3 s after its press, once the late press has
-    # reached the panel: the push goes on to ADF, and one held for FREQ_HOLD_MS (1 s) returns to COM
+    # by the page's clock, so that a slow machine makes no push longer. Behind a request that hangs, a FREQ push of
+    # 100 ms goes on to NAV. Then one starts late, behind another such request, goes on to ADF and is let go once the
+    # page has its answer, 1.3 s after its press: held for FREQ_HOLD_MS (1 s), it returns to COM
     panel = Panel(server=SLOW_BEAT)
+    stall = "window.__stall = new Promise(go => { window.__go = go; }); window.__now += 5000"
     try:
-        at = panel.knob("radio")
+        at, other = panel.knob("radio"), panel.knob("fms")
+        panel.evaluate("window.__now = performance.now(); performance.now = () => window.__now")
+        panel.evaluate(stall)
+        panel.wheel(other, -100)                      # the request that hangs
+        panel.until("window.__open === 1")
         panel.mouse("mousePressed", at)
+        panel.evaluate("window.__now += 100")
         panel.mouse("mouseReleased", at)
+        panel.evaluate("window.__stall = null; window.__go()")
         panel.until(f"{LINES}.includes('· NAV') && window.__open === 0")
-        panel.evaluate("window.__stall = new Promise(go => { window.__go = go; }); "
-                       "setTimeout(() => { window.__stall = null; window.__go(); }, 700)")
-        panel.wheel(panel.knob("fms"), -100)          # the request that hangs
+        panel.evaluate(stall)
+        panel.wheel(other, -100)
+        panel.until("window.__open === 1")
         panel.mouse("mousePressed", at)
-        time.sleep(1.3)
+        panel.evaluate("window.__stall = null; window.__go()")
+        panel.until(f"!{LINES}.includes('· NAV') && window.__open === 0")
+        panel.evaluate("window.__now += 1300")
         panel.mouse("mouseReleased", at)
         panel.until(f"{LINES}.includes('· COM')")
     finally:
