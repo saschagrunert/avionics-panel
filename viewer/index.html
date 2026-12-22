@@ -743,9 +743,15 @@ async function main() {
 
   // a view: the camera position as drawn (for a landscape window), what it looks at, exploded or not, turned over or not
   const view = (pos, tgt, exploded = 0, flipped = 0) => ({ pos0: new THREE.Vector3(...pos), pos: new THREE.Vector3(...pos), tgt: new THREE.Vector3(...tgt), exploded, flipped });
+  // the exploded view, the tallest, stands between the header, whose links would lie over its knobs, and the view
+  // buttons; with both hidden, as in the stills, it has the whole window
+  const betweenBars = () => {
+    const [hdr, bar] = ['.hdr', '.bar'].map(s => document.querySelector(s).getBoundingClientRect());
+    return [hdr.height ? [hdr.bottom, 0, window.innerHeight - bar.top, 0, boxes[1][0]] : [0, 0, 0, 0]];
+  };
   const views = {
     A: view([-20, 215, 210], [0, 10, 0]),        // seated eye, about 45° above the desk
-    E: view([-120, 225, 335], [0, 34, 0], 1),
+    E: { ...view([-120, 225, 335], [0, 34, 0], 1), aim: new THREE.Vector3(0, 34, 0), margins: betweenBars },
     T: view([0, 340, 28], [0, 10, 0]),
     F: view([-45, 78, 270], [0, 8, 0]),
     B: view([-30, 270, 150], [0, 30, 0], 0, 1),  // the underside: the panel lies on its knobs
@@ -794,15 +800,16 @@ async function main() {
     return dist;
   }
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, was = cur.pos.distanceTo(cur.tgt);
+    const w = canvas.clientWidth, h = canvas.clientHeight, was = cur.pos.distanceTo(cur.tgt), moved = cur.tgt.clone();
     if (!w || !h) return;                                   // hidden or collapsed: keep the camera
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const far = Math.max(...buttons.map(b => fit(views[b.id[1]])));
     fit(cur);                                               // also a view without a button (the panel page's)
     controls.maxDistance = shot ? Infinity : 2 * far;
-    // the camera stays where the user turned it, at the new distance
+    // the camera stays where the user turned it, at the new distance, and moves along with the view's target
     camera.position.sub(controls.target).multiplyScalar(cur.pos.distanceTo(cur.tgt) / was).add(controls.target);
+    moved.subVectors(cur.tgt, moved); camera.position.add(moved); controls.target.add(moved);
     invalidate();
   }
 

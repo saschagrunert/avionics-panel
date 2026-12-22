@@ -86,6 +86,37 @@ def test_a_click_shorter_than_a_key_scan_still_counts():
     assert seen == [3 * PRESS_MIN_MS] and out == [(1, []), (2, []), (1, ["AP"]), (1, []), (1, ["AP"]), (1, [])]
 
 
+def test_a_gap_spaces_actions_that_come_together_and_delays_none_that_comes_later():
+    live = Live(speed=SPEED)
+    ran, now = [], lambda b: ran.append(b.t)
+    live.act("wait", 100)
+    for ms in (0, 30, 5000, 5000):             # together: 30 ms, then as far as the most they may be behind
+        live.apart(ms, 500)
+        live.do(now)
+    run(live)
+    finish(live)
+    assert ran[1] - ran[0] == 30 and ran[2] == ran[3] and ran[2] - ran[0] == 400
+
+
+def test_a_gap_that_has_passed_delays_nothing():
+    live = Live(speed=SPEED)
+    ran, now, done = [], lambda b: ran.append(b.t), threading.Event()
+
+    def later(b):                              # 200 ms after the first, for the next ms of the panel
+        live.apart(150, 500)
+        live.do(now)
+        live.apart(150, 500)
+        live.do(now)
+        live.do(lambda b: done.set())
+        now(b)
+    live.do(now)
+    live.do(lambda b: b.script.setdefault(b.t + 200, []).append(later))
+    run(live)
+    assert done.wait(TIMEOUT_S)
+    finish(live)
+    assert [b - a for a, b in zip(ran, ran[1:], strict=False)] == [200, 1, 150]
+
+
 def test_idle_waits_also_before_any_switch_changed():
     live = Live(speed=SPEED)
     live.act("wait", 10)                       # code.py makes its encoders in its first few ms

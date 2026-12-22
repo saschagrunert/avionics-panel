@@ -85,12 +85,12 @@ window.playEngine = function playEngine(geometry) {
       const t = performance.now();
       clock += Math.min(t - last, BEHIND_MS);
       last = t;
-      const out = play.step(Math.floor(clock));
+      for (let out; (out = play.step(Math.floor(clock)));) {   // each change on the way: a busy page steps late
+        const state = JSON.parse(out);
+        if (state.fault) on.fault({ message: state.fault });
+        on.state(state);
+      }
       every(play.idle() ? IDLE_MS : STEP_MS);
-      if (!out) return;
-      const state = JSON.parse(out);
-      if (state.fault) on.fault({ message: state.fault });
-      on.state(state);
     } catch (e) { stop(e); }
   }
   return {

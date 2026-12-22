@@ -74,7 +74,8 @@ def log(fmt):
 
 def changed():
     """True when a file that goes in differs from the last commit"""
-    return bool(subprocess.run(["git", "diff", "--name-only", "HEAD", "--", *sources()], cwd=ROOT,
+    names = [*sources(), *(f"windows/{name}" for name in WINDOWS)]
+    return bool(subprocess.run(["git", "diff", "--name-only", "HEAD", "--", *names], cwd=ROOT,
                                capture_output=True, check=True, text=True).stdout)
 
 

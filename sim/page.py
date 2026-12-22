@@ -18,16 +18,19 @@ The API, under /sim/:
   the page can read it), the build (build(): a page that reconnects to a program serving other files reloads),
   the version (version(): the commit of the files, which the page shows; null in a git checkout), the firmware
   names of the caps and knobs geometry.js draws (inputs()), the legend of --family's profile (null without one)
-  and the numbers the page keeps to (the detents of a knob's turn, TURN_MAX, ACTS_MAX and BEAT_S in ms), then
-  `state` whenever the lights, the unit, the FREQ mode or the buttons change (the lights are read every POLL_S,
-  so the FREQ light's 60 ms flashes and the SHIFT light's 125 ms pulse reach the page; in keyboard mode the
-  buttons are the keyboard's, with the shortcut), and `fault` for an error in code.py's loop, which then reloads
-  (not `error`: EventSource has an event of that name).
-- POST act?client=ID: actions, one per line, run at once and in order: `press NAME`, `release NAME` (a key, push
-  or RANGE switch) and `turn RING DETENTS` (all in the same ms, sim.live.TURN_MAX at most). Nothing paces them: a
-  fast wheel is a fast turn. An empty one only says that the page is still there. 204, or 400 with the reason
-  (nothing runs), 409 for a client that has gone, 411 for a body without a Content-Length (chunked), 413 for a
-  body over BODY_MAX, 503 once the panel has stopped.
+  and the numbers the page keeps to (the detents of a knob's turn, TURN_MAX, ACTS_MAX, WAIT_MAX_MS and BEAT_S in
+  ms), then `state` whenever the lights, the unit, the FREQ mode or the buttons change (the lights are read every
+  POLL_S, so the FREQ light's 60 ms flashes and the SHIFT light's 125 ms pulse reach the page; in keyboard mode
+  the buttons are the keyboard's, with the shortcut), and `fault` for an error in code.py's loop, which then
+  reloads (not `error`: EventSource has an event of that name).
+- POST act?client=ID: actions, one per line, run in order and at once, together but for a `wait MS` between them:
+  `press NAME`, `release NAME` (a key, push or RANGE switch) and `turn RING DETENTS` (all in the same ms,
+  sim.live.TURN_MAX at most). `wait MS` (WAIT_MAX_MS at most) starts the next action MS after this page's last one, or
+  at once if that has passed: actions made one after another that come late together, as after a network stall, stay
+  as far apart as they were made, or two taps would be a chord. All waits together keep the panel WAIT_MAX_MS behind
+  at most (sim.live.Live.apart). Nothing else paces the actions. An empty request only says that the page is still
+  there. 204, or 400 with the reason (nothing runs), 409 for a client that has gone, 411 for a body without a
+  Content-Length (chunked), 413 for a body over BODY_MAX, 503 once the panel has stopped.
 
 Any other GET is for a file of viewer/: 200, or 404 for one that is not there and for a folder, which has no
 listing (a folder named without its trailing slash first gets http.server's 301 to it), but / goes to /?sim (302),
@@ -82,7 +85,10 @@ BEAT_S = 1           # ... so it posts this often, an empty request if it has no
 TIMEOUT_S = 10       # a request or a stream's event that takes longer ends its connection
 BODY_MAX = 65536     # bytes of an act request at most
 ACTS_MAX = 64        # actions in one request at most: a page sends a few, so none can queue minutes of changes
-ACTS = {"press": USAGE["press"], "release": USAGE["release"], "turn": "turn RING DETENTS"}   # what act takes
+WAIT_MAX_MS = 2000   # a wait between them, and how far all waits keep the panel behind, at most: as long as the page
+                     # waits for a request's answer (sim.js: two beats), so what is made meanwhile keeps its times
+ACTS = {"press": USAGE["press"], "release": USAGE["release"], "turn": "turn RING DETENTS",    # what act takes
+        "wait": USAGE["wait"]}
 WSAEACCES = 10013    # OSError.winerror (with errno 13) for a port Windows gives to no one: another program has it
                      # to itself, or it lies in a range that Windows keeps, as for Hyper-V and WSL
 PORT_MAX = 65535
@@ -154,10 +160,13 @@ def legend(family):
 
 
 def actions(body):
-    """[(action, arguments)] of an act request's lines (ACTS), ACTS_MAX at most; ValueError for a wrong one"""
+    """[(action, arguments)] of an act request's lines (ACTS), ACTS_MAX at most with the waits; ValueError for a
+    wrong one"""
     lines = list(filter(None, (parse(line, ACTS) for line in body.splitlines())))
     if len(lines) > ACTS_MAX:
         raise ValueError(f"{ACTS_MAX} actions in one request at most")
+    if any(action == "wait" and not 0 <= args[0] <= WAIT_MAX_MS for action, args in lines):
+        raise ValueError(f"usage: {ACTS['wait']} (0 to {WAIT_MAX_MS})")
     return [(action, args + [0] if action == "turn" else args) for action, args in lines]
 
 
@@ -264,12 +273,17 @@ class Page(ThreadingHTTPServer):
                 raise KeyError(client)
             self.seen[client] = time.monotonic()
             for action, args in actions:
+                if action == "wait":
+                    self.live.apart(*args, WAIT_MAX_MS, client)
+                    continue
                 if action == "turn":
                     self.live.act(action, *args)
+                    self.live.mark(client)
                     continue
                 name, mine = args[0], self.held[client]
                 if not self.elsewhere(client, name):      # a switch another page holds stays as it is
                     self.live.act(action, name)
+                self.live.mark(client)
                 (mine.add if action == "press" else mine.discard)(name)
 
     def elsewhere(self, client, name):
@@ -285,6 +299,7 @@ class Page(ThreadingHTTPServer):
             for name in sorted(self.held.pop(client)):
                 if not self.elsewhere(client, name):
                     self.live.act("release", name)
+            self.live.forget(client)
 
     def stop(self):
         self.closing.set()
@@ -414,7 +429,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(b"retry: 1000\n\n")
             self.event("hello", {"client": client, "build": page.build, "version": VERSION, "inputs": page.inputs,
                                  "legend": page.legend, "detents": DETENTS, "turn_max": TURN_MAX, "acts_max": ACTS_MAX,
-                                 "beat_ms": 1000 * BEAT_S})
+                                 "wait_max": WAIT_MAX_MS, "beat_ms": 1000 * BEAT_S})
             while not page.closing.is_set() and live.thread.is_alive() and not page.gone(client):
                 if (new := page.state()) != state:
                     self.event("state", state := new)

@@ -1,11 +1,11 @@
-"""The panel page's script (viewer/sim.js) in a browser, against the real `python3 -m sim.page`: what a wheel, a
-finger and a refused request make the page send, and the page's alert when sim.js is missing (a server that
-answers 404 for it) or its playPanel throws. And the page that plays the panel alone (?play, viewer/play.js), served
-as plain files laid out as the Pages workflow lays them out, with the vendored MicroPython running the firmware's
-panel.py in the browser: what the lights and lines show for keys and knobs, and that the plain view loads none of
-it. The page's requests are read in the page (a wrapper round its fetch,
-which can also refuse one), and the input is the browser's own (Chrome's DevTools protocol), at the screen point of
-a knob or cap that the page's camera gives.
+"""The panel page's script (viewer/sim.js) in a browser, against the real `python3 -m sim.page`: what a wheel, a finger
+and a refused or stalled request make the page send, and the page's alert when sim.js is missing (a server that answers
+404 for it) or its playPanel throws. And the page that plays the panel alone (?play, viewer/play.js), served as plain
+files laid out as the Pages workflow lays them out, with the vendored MicroPython running the firmware's panel.py in
+the browser: what the lights and lines show for keys and knobs, and that the plain view loads none of it. And that the
+plain view's exploded model stays clear of the header and the view buttons. The page's requests are read in the page (a
+wrapper round its fetch, which can also refuse one or hold it), and the input is the browser's own (Chrome's DevTools
+protocol), at the screen point of a knob or cap that the page's camera gives.
 
 The browser comes from Playwright: Playwright for Python where it is installed, as in the firmware shell on Linux
 (nix/shells.nix), else Playwright for Node through `node` (require('playwright')). Without either, or without its
@@ -40,11 +40,14 @@ GAP_S = 0.4          # longer than sim.js's WHEEL_GAP_MS: the next wheel event s
 # before the page's scripts: the actions the page sends, by client ([client, line]; play.js's engine takes them as
 # client "browser"), the states the engine gives, the intervals of the timers started, the WebAssembly modules
 # started (a count), the statuses that refuse the next requests with actions, without the server (__refuse; an
-# empty beat goes through), and the view index.html hands sim.js (V); __playThrows, set before it, makes playPanel
-# throw, and __fail, a RegExp, fails the requests for the URLs it matches as a network error does
+# empty beat goes through), a promise that holds the next requests with actions until it settles (__stall), how
+# many requests with actions wait for their answer (__open), and the view index.html hands sim.js (V); __playThrows,
+# set before it, makes playPanel throw, and __fail, a RegExp, fails the requests for the URLs it matches as a network
+# error does
 INIT = r"""
 localStorage.setItem('avionics-panel-quiet', '1');      // the sound off: no audio device to start
 window.__acts = []; window.__refuse = []; window.__states = []; window.__intervals = []; window.__wasm = 0;
+window.__open = 0;
 for (const name of ['instantiate', 'instantiateStreaming']) {       // the WebAssembly modules started
   const start = WebAssembly[name].bind(WebAssembly);
   WebAssembly[name] = (...args) => { window.__wasm++; return start(...args); };
@@ -58,6 +61,10 @@ window.fetch = (url, options) => {
   if (act) {
     for (const line of body.split('\n')) if (line) window.__acts.push([act[1], line]);
     if (body && window.__refuse.length) return Promise.resolve(new Response('', { status: window.__refuse.shift() }));
+    if (body) {
+      window.__open++;
+      return Promise.resolve(window.__stall).then(() => fetched(url, options)).finally(() => { window.__open--; });
+    }
   }
   return fetched(url, options);
 };
@@ -338,7 +345,12 @@ class Panel:
         return value
 
     def acts(self, since=0):
-        """[client, line] of every action the page has sent since the since-th"""
+        """[client, line] of every action the page has sent since the since-th, without the waits it puts between
+        those that a slow request held up"""
+        return [act for act in self.sent(since) if not act[1].startswith("wait ")]
+
+    def sent(self, since=0):
+        """[client, line] of every line the page has sent since the since-th"""
         return self.evaluate(f"window.__acts.slice({since})")
 
     def mark(self):
@@ -405,6 +417,91 @@ def test_a_missing_or_failing_sim_js_shows_the_alert(init, server):
         panel.stop()
 
 
+# `python3 -m sim.page` with beats so far apart that no request is given up and no page goes, however slow the
+# machine is while a test holds a request
+SLOW_BEAT = "import sim.page as page; page.BEAT_S = 30; page.LEASE_S = 90; page.main()"
+
+
+def test_taps_behind_a_stalled_request_are_no_chord():
+    # SHIFT, HOME and COM swap, a change each 100 ms by the page's clock, while the first one's request hangs: the
+    # rest goes in one request with the waits between, and does what it does without the stall (unit 2's COM swap).
+    # A tap while the panel still runs them has its wait too. A press after that waits 100 ms at most (CATCH_UP_MS)
+    panel, gone = Panel(server=SLOW_BEAT), "!!document.querySelector('.sim .gone')"      # (a button, once it is up)
+    try:
+        since = panel.mark()
+        panel.evaluate("window.__stall = new Promise(go => { window.__go = go; }); "
+                       "window.__now = performance.now(); performance.now = () => window.__now")
+        caps = [panel.evaluate(f"window.__cap('{label}')") for label in ("SHIFT", "HOME", "COM ⇆")]
+        for i, cap in enumerate(caps):
+            for kind in ("mousePressed", "mouseReleased")[:2 if i < 2 else 1]:
+                panel.mouse(kind, cap)
+                panel.evaluate("window.__now += 100")
+        assert panel.sent(since)[1:] == []
+        panel.evaluate("window.__stall = null; window.__go()")
+        panel.until(f"{LINES}.includes('UNIT 2') && {LINES}.includes('J2: COM_SWAP')")
+        lines = ["press SHIFT", "wait 100", "release SHIFT", "wait 100", "press HOME", "wait 100", "release HOME",
+                 "wait 100", "press COM_SWAP"]
+        assert [line for _, line in panel.sent(since)] == lines
+        panel.mouse("mouseReleased", caps[2])                    # 100 ms after its press, by the page's clock
+        panel.until("window.__open === 0")                        # (the page has its answer)
+        panel.evaluate("window.__now += 300")                    # by the page's clock the panel still runs them
+        for kind in ("mousePressed", "mouseReleased"):
+            panel.mouse(kind, caps[2])
+        panel.until(f"{gone} && window.__open === 0")
+        panel.evaluate("window.__now += 5000")
+        panel.mouse("mousePressed", caps[2])
+        panel.until(f"!({gone})")
+        panel.mouse("mouseReleased", caps[2])
+        panel.until(gone)
+        assert [line for _, line in panel.sent(since)][len(lines):] == [
+            "wait 100", "release COM_SWAP", "wait 300", "press COM_SWAP", "release COM_SWAP",
+            "wait 100", "press COM_SWAP", "release COM_SWAP"]
+        # a press sooner after a hold than the hold was long finds nothing running either
+        since = panel.mark()
+        for kind, ms in (("mousePressed", 600), ("mouseReleased", 400), ("mousePressed", 0), ("mouseReleased", 0)):
+            panel.mouse(kind, caps[2])
+            panel.until(f"{'!' if kind == 'mousePressed' else ''}({gone}) && window.__open === 0")
+            panel.evaluate(f"window.__now += {ms}")
+        assert [line for _, line in panel.sent(since)] == ["press COM_SWAP", "wait 600", "release COM_SWAP",
+                                                           "wait 100", "press COM_SWAP", "release COM_SWAP"]
+        # a slow turn that a request holds up stays one: no detent within the 60 ms of a fast turn (HDG_10)
+        panel.evaluate("window.__stall = new Promise(go => { window.__go = go; }); window.__now += 5000; "
+                       "window.__shown = []; new MutationObserver(() => window.__shown.push("
+                       f"{LINES})).observe(document.querySelector('.sim .lines'), "
+                       "{ childList: true, subtree: true, characterData: true })")
+        since, at = panel.mark(), panel.knob("ap")
+        for _ in range(3):
+            panel.wheel(at, -100)
+            panel.evaluate("window.__now += 100")
+        panel.evaluate("window.__stall = null; window.__go()")
+        assert panel.lines(since) == ["turn ALTHDG_INNER 1"] * 3
+        assert [line for _, line in panel.sent(since)] == ["wait 100", "turn ALTHDG_INNER 1"] * 3
+        panel.until("window.__shown.some(text => text.includes('HDG_1_UP'))")
+        assert "HDG_10" not in panel.evaluate("window.__shown.join()")
+    finally:
+        panel.stop()
+
+
+def test_a_push_that_a_stalled_request_makes_late_is_held_as_long():
+    # FREQ in NAV, pressed while a request hangs for 700 ms and let go 1.3 s after its press, once the late press has
+    # reached the panel: the push goes on to ADF, and one held for FREQ_HOLD_MS (1 s) returns to COM
+    panel = Panel(server=SLOW_BEAT)
+    try:
+        at = panel.knob("radio")
+        panel.mouse("mousePressed", at)
+        panel.mouse("mouseReleased", at)
+        panel.until(f"{LINES}.includes('· NAV') && window.__open === 0")
+        panel.evaluate("window.__stall = new Promise(go => { window.__go = go; }); "
+                       "setTimeout(() => { window.__stall = null; window.__go(); }, 700)")
+        panel.wheel(panel.knob("fms"), -100)          # the request that hangs
+        panel.mouse("mousePressed", at)
+        time.sleep(1.3)
+        panel.mouse("mouseReleased", at)
+        panel.until(f"{LINES}.includes('· COM')")
+    finally:
+        panel.stop()
+
+
 VERSION = "2026-11-16, 1234abc"  # the commit the Pages workflow writes into firmware/version.py
 
 
@@ -467,6 +564,56 @@ def test_the_plain_view_loads_nothing_of_the_panel(site):
         assert any(name.endswith("/geometry.js") for name in loaded)
         assert not [name for name in loaded if re.search(r"sim\.js|play\.|micropython|firmware/", name)], loaded
         assert page.evaluate("document.querySelector('.hdr a').getAttribute('href')") == "?play"
+    finally:
+        page.stop()
+
+
+# px down the window, as the last frame drew it: the header's bottom, the topmost and the lowest vertex of the model
+# (its ground, a mesh of its own beside it, is no part of it) and the view buttons' top
+FRAMED = r"""(() => {
+  const { scene, camera } = window.__drawn, p = new THREE.Vector3();
+  let top = Infinity, bottom = -Infinity;
+  scene.children.find(o => o.isGroup).traverse(m => {
+    const at = m.isMesh && m.geometry.attributes.position;
+    for (let i = 0; at && i < at.count; i++) {
+      const y = (1 - p.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).project(camera).y) / 2 * innerHeight;
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+  });
+  const edge = (of, side) => document.querySelector(of).getBoundingClientRect()[side];
+  return [edge('.hdr', 'bottom'), top, bottom, edge('.bar', 'top')];
+})()"""
+
+
+@pytest.mark.parametrize("size, turned", [((1280, 633), None), ((667, 331), None), ((390, 664), (844, 390))])
+def test_the_exploded_view_stays_clear_of_the_header_and_the_buttons(site, size, turned):
+    # a small laptop's window and a phone, on its side and upright, and one turned on its side in this view
+    page = Panel(url=site, ready=VIEW)
+
+    def resize(width, height):
+        page.browser.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": height,
+                                                                "deviceScaleFactor": 1, "mobile": False})
+        page.until(f"innerWidth === {width} && document.querySelector('canvas').width === {width}")
+        page.settle()
+
+    def clear():
+        header, top, bottom, bar = page.evaluate(FRAMED)
+        assert header <= top < bottom <= bar
+    try:
+        resize(*size)
+        page.evaluate("(() => { const drawn = window.__drawn = {}, S = THREE.Scene.prototype, "
+                      "C = THREE.PerspectiveCamera.prototype, update = S.updateMatrixWorld, "
+                      "project = C.updateProjectionMatrix; "
+                      "S.updateMatrixWorld = function (f) { drawn.scene = this; return update.call(this, f); }; "
+                      "C.updateProjectionMatrix = function () { drawn.camera = this; return project.call(this); }; "
+                      "})()")
+        page.evaluate("document.querySelector('#vE').click()")
+        page.until("!!window.__drawn.scene && !!window.__drawn.camera")
+        page.settle()
+        clear()
+        if turned:
+            resize(*turned)
+            clear()
     finally:
         page.stop()
 

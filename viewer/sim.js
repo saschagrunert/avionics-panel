@@ -301,18 +301,23 @@ window.playPanel = function playPanel(V) {
   // ---------------- the program ----------------
   // hello names this page (client), the build of the files the program serves and their commit (version, null in a
   // git checkout), the firmware's inputs under the caps and knobs, the legend (null without --family), and the
-  // program's numbers: the angle of a detent, the detents one action takes and the actions one request takes at
-  // most, and how often the page tells the program that it is still there. A page that reconnects to another build,
-  // as after a newer simulator was unpacked and started, reloads: its files go with the old one.
+  // program's numbers: the angle of a detent, the detents one action takes, the actions one request takes and the ms
+  // between two of them at most, and how often the page tells the program that it is still there. A page that
+  // reconnects to another build, as after a newer simulator was unpacked and started, reloads: its files go with the
+  // old one.
   // The engine of play.js stands in for the program: the same hello (no build, no requests to count or pace), the
   // same states and faults, the same actions.
   const engine = V.engine || null;
   let events, client = null, build = null, inputs = null, busy = false, beat = false, beatTimer;
-  let DETENT, TURN_MAX, ACTS_MAX, BEAT_MS;
-  const queue = [];
+  let DETENT, TURN_MAX, ACTS_MAX, WAIT_MAX, BEAT_MS;
+  const queue = [];                    // { at, lines }: the actions made together at ms at, not yet sent
+  let sent = null;                     // the last of them sent
+  const CATCH_UP_MS = 100;             // over the 60 ms within which two detents are a fast turn (FAST_MS, panel.py)
+  let late = 0;                        // the program may still be running late actions, spaced, until about this ms
   function hello(h) {
     if (build !== null && h.build !== build) { events.close(); location.reload(); return; }
-    ({ client, build, version, inputs, legend, turn_max: TURN_MAX, acts_max: ACTS_MAX, beat_ms: BEAT_MS } = h);
+    ({ client, build, version, inputs, legend } = h);
+    ({ turn_max: TURN_MAX, acts_max: ACTS_MAX, wait_max: WAIT_MAX, beat_ms: BEAT_MS } = h);
     DETENT = 2 * Math.PI / h.detents;
     clearInterval(beatTimer);
     if (!engine) beatTimer = setInterval(() => { beat = true; flush(); }, BEAT_MS);
@@ -337,23 +342,42 @@ window.playPanel = function playPanel(V) {
   function disconnect() { if (engine) engine.close(); else if (events) events.close(); drop(); }
   if (!document.hidden) connect();     // (a page that loads hidden connects once it shows)
   // one request at a time, so the actions arrive in order; what comes up meanwhile goes in the next ones, ACTS_MAX
-  // each. An empty one every BEAT_MS says that the page is still there. A request that is refused, lost or hangs
+  // each, with the time between two actions as a wait, so what a slow network holds up keeps its pace, taps no chord
+  // and a slow turn no fast one: the program starts each no sooner than that after the one before (sim.page), so
+  // when nothing is late a wait has passed. An action that finds nothing before it on its way or still running waits
+  // CATCH_UP_MS at most, so the program catches up; a release always waits, as a push held long means another thing.
+  // An empty request every BEAT_MS says that the page is still there. A request that is refused, lost or hangs
   // (given up after two of those) may have dropped a release, so the page starts again as a new client: closing
   // its stream makes the program let go of everything the old one held, and what still arrives for it is refused.
   // The engine takes the actions at once.
   function send(...lines) {
     if (engine) { if (client !== null) engine.act(lines); return; }
-    queue.push(...lines); flush();
+    if (lines.length) queue.push({ at: performance.now(), lines });
+    flush();
   }
   function restart(from) {
     if (from !== client) return;       // (already started again)
     disconnect();
     if (!document.hidden) connect();
   }
+  function take() {                    // the next request's lines, the ms of its first wait and of those between
+    const lines = [];
+    let lead = 0, waits = 0;
+    while (queue.length) {
+      const next = queue[0], whole = lines.length || next.at < late || next.lines[0].startsWith('release');
+      const ms = sent ? Math.min(Math.round(next.at - sent.at), whole ? WAIT_MAX : CATCH_UP_MS) : 0;
+      if (lines.length + next.lines.length + (ms ? 1 : 0) > ACTS_MAX) break;
+      if (lines.length) waits += ms; else lead = ms;
+      if (ms) lines.push(`wait ${ms}`);
+      lines.push(...next.lines); sent = queue.shift();
+    }
+    return [lines, lead, waits];
+  }
   async function flush() {
     if (busy || client === null || !(queue.length || beat)) return;
     busy = true; beat = false;
-    const body = queue.splice(0, ACTS_MAX).join('\n'), from = client;
+    const [lines, lead, waits] = take(), body = lines.join('\n'), from = client, before = late;
+    if (body) late = Infinity;         // (until its answer)
     // (not AbortSignal.timeout: the browsers of older tablets lack it)
     const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 2 * BEAT_MS);
     try {
@@ -361,6 +385,7 @@ window.playPanel = function playPanel(V) {
       if (!r.ok && r.status !== 409) console.warn('sim.page:', r.status, await r.text());
       if (!r.ok) restart(from);
     } catch (e) { restart(from); } finally { clearTimeout(timer); }
+    if (body) late = Math.max(before + lead, performance.now()) + waits;
     busy = false; flush();
   }
 
@@ -428,7 +453,7 @@ window.playPanel = function playPanel(V) {
     if (!presses.has(lean)) presses.set(lean, { lean: true, target: [0, 0], drawn: [0, 0] });
     const s = presses.get(lean);
     clearTimeout(s.upTimer);
-    const move = () => { s.target = leans.length ? LEAN[leans.at(-1)] : [0, 0]; animate(); };
+    const move = () => { s.target = leans.length ? LEAN[leans[leans.length - 1]] : [0, 0]; animate(); };
     if (d > 0) { s.downAt = performance.now(); move(); if (n === 1) sound('down'); }
     else if (n) move();
     else s.upTimer = setTimeout(() => { move(); sound('up'); }, V.reduce ? 0 : Math.max(s.downAt + SHOWN_MS - performance.now(), 0));

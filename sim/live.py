@@ -11,12 +11,13 @@ the tests, with code.py in a thread of its own, paced to the wall clock.
 act() takes Sim's actions by their names (press, release, tap, tilt, turn, wait), with the same inputs and timing,
 and queues them: each starts when the ones before it have ended, or at once if they have. press, release and
 `turn ring n 0` take no time, so the next action follows at once; tap, tilt, wait and a turn with its default
-spacing take theirs. parse() reads an action from a line of text, as the page sends them and from_stdin() reads
-them for sim.uhid and sim.vjoy, whose command line is command(). A switch changes no sooner than PRESS_MIN_MS
-after its last change, on the panel's clock, as a finger does: a click shorter than a key scan would be lost, and
-clicks that reach a panel running late all at once would be one press (code.py takes a gap that short for a
-bounce). A report goes to output as device 1 or 2 and its bytes as on the wire, at the ms the host takes it: a
-joystick's report ID first, and in keyboard mode device 1, the keyboard, with its 8 bytes and no report ID.
+spacing take theirs. apart() keeps actions that come late together, as after a network stall, as far apart as they
+were made. parse() reads an action from a line of text, as the page sends them and from_stdin() reads them for
+sim.uhid and sim.vjoy, whose command line is command(). A switch changes no sooner than PRESS_MIN_MS after its last
+change, on the panel's clock, as a finger does: a click shorter than a key scan would be lost, and clicks that reach
+a panel running late all at once would be one press (code.py takes a gap that short for a bounce). A report goes to
+output as device 1 or 2 and its bytes as on the wire, at the ms the host takes it: a joystick's report ID first, and
+in keyboard mode device 1, the keyboard, with its 8 bytes and no report ID.
 
 An error in code.py's loop goes as on the board: its handler releases every button, prints the error (to stderr,
 and kept in printed), waits 2 s and reloads, and code.py starts again on the same board. boot.py does not run
@@ -136,6 +137,7 @@ class Live(Board):
         super().__init__(work_ms=PASS_MS - 1, log=partial(deque, maxlen=KEEP), keyboard=keyboard)
         self.speed, self.output, self.error, self.thread = speed, None, None, None
         self.actions, self.free, self.stopping = queue.SimpleQueue(), 0, threading.Event()
+        self.last = {}                         # the ms each client's last action ends (mark())
         self.changes = {}                      # the ms of each switch's last change
         self.modules["traceback"] = SimpleNamespace(print_exception=self.print_exception)
         self.boot()
@@ -157,6 +159,26 @@ class Live(Board):
     def do(self, action):
         """Queues action(board), run in code.py's thread"""
         self.queue({0: [action]}, 0)
+
+    def apart(self, ms, most, client=None):
+        """Queues a gap: the next action starts ms after the client's last one ended (mark(); without one, after the
+        action before it), or at once if that has passed. It starts at most `most` ms after the gap comes, or when the
+        actions before it have ended: gaps, however many, keep the panel no further behind."""
+        def gap():
+            self.free = max(self.free, min(self.last.get(client, self.free) + ms, self.t + most))
+        self.check()
+        self.actions.put(gap)
+
+    def mark(self, client):
+        """The action queued last is the client's: its next apart() counts from there"""
+        def mark():
+            self.last[client] = max(self.t, self.free)
+        self.check()
+        self.actions.put(mark)
+
+    def forget(self, client):
+        """Drops the client's mark(), also once the thread has ended"""
+        self.actions.put(lambda: self.last.pop(client, None))
 
     def queue(self, script, length):
         self.check()
@@ -228,7 +250,11 @@ class Live(Board):
         elif ahead < -BEHIND_S:
             self.start_s -= ahead
         while not self.actions.empty():
-            script, length = self.actions.get()
+            queued = self.actions.get()
+            if callable(queued):                   # apart(), mark() or forget()
+                queued()
+                continue
+            script, length = queued
             start = max(self.t, self.free)
             for ms, actions in script.items():
                 self.script.setdefault(start + ms, []).extend(actions)
