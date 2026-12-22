@@ -58,6 +58,10 @@ If the heading bug does not move:
 - Something else moves, or nothing at all on that knob while other controls work: the joysticks are the wrong
   way round. Open the downloaded profile again (File, Open, and do not save the changes), bind them the other
   way and repeat step 4.
+- You have saved the wrong binding: do not swap the two in Controller Bindings, which puts both devices on one
+  joystick. Bind a fresh download, or generate the profile again (below) with a `guids.mfproj` bound right or
+  with `--serials` in the right order. To keep changes of your own, exchange the project's two serials in a
+  text editor instead, by way of a third value.
 - Nothing moves anywhere: check that MobiFlight is connected to the sim and its WASM module is installed (step
   1), and that you chose Run.
 - The panel is not two joysticks: it was plugged in with SHIFT held ([Update mode and
@@ -115,6 +119,15 @@ Using it:
   its own for that family (File, Save As). The added tab is a copy: to change the family or take a newer
   profile, first remove the old tab, "Avionics Panel" in every family (the dots on the tab, Remove), then add
   the new one. Never put two of this panel's profiles into one project: they map the same buttons.
+- To take a newer profile or another family without binding again, generate it with `--from` a project you
+  saved with the panel's two joysticks bound the right way round, in place of `guids.mfproj`:
+
+  ```bat
+  .\profile.bat --family g1000 --from "C:\path\to\my saved profile.mfproj" -o new.mfproj
+  ```
+
+  A newer profile needs the newer zip. The new project has the generated rows only: your own changes and other
+  hardware's tabs stay behind in the old one.
 - To have MobiFlight switch with the aircraft, save a project for each family you fly. Start a flight in an
   aircraft and open its project, then click the aircraft's name at the bottom of MobiFlight's window ("No
   aircraft detected" before a flight) and choose Link current config; in the same menu, turn on Auto-load
@@ -209,8 +222,10 @@ G3X gets nothing from this profile. Differences from the real units:
 - CRS sets the course of what the CDI shows. CRS CTR (SHIFT, HDG) centres a VOR or localizer course and does
   nothing on GPS.
 - UP and DN step the VS, IAS or pitch reference, as the GMC 507's wheel does, but not the altitude in ALT hold.
-- The BARO push only sets STD; leave it with the BARO ring. Working Title's G3X is taken to keep STD as a mode
-  of its own, as its G1000 NXi does, which a setting sent from outside would not leave.
+- The BARO push (STD) toggles standard pressure and the setting from before, as in the [GNS
+  profile](#gns-530430). To check in the sim: that the G3X's STD BARO label goes out with it. The label
+  follows `L:XMLVAR_Baro1_ForcedToSTD`, which Working Title's G3X only reads, so it shows only where the
+  aircraft sets that variable.
 - Where the G3X manages the transponder's ground mode by itself, it turns the ALT of the XPDR mode push into
   that mode on the ground.
 
@@ -296,8 +311,10 @@ of every navigator its unit may hold at once (the GNS's as in the GNS profile, T
 events as in the GTN profile, the GTN 650 as either of TDS's units); each takes only its own, so the profile
 works with whatever the tablet selected, without a change. With TDS's GTN, of the FMS keys only HOME, D→, the
 FMS knob and its push work, the rest is on its touchscreen; PMS50's GTN also takes MENU, CLR, ENT and MSG
-while its screen shows them, and PROC as its Procedures page (these with PMS50's Premium version); with a GNS,
-HOME does nothing. Differences from the real units:
+while its screen shows them, PROC as its Procedures page and FPL as its Flight Plan page (these with PMS50's
+Premium version), and in unit 2 CDI; with a GNS, HOME does nothing. The FPL and CDI events are those of
+HubHop's presets for PMS50's GTN 750, on COM 1 and on COM 2; the GTN 650's are taken to be named alike. Check
+them in the sim, and whether CDI needs the Premium version too. Differences from the real units:
 
 - The ALT/HDG knob sets the KAS 297B's altitude (or its rate while its knob is pulled in the cockpit) and the
   heading bug, and its push syncs the bug to the heading. With SHIFT it sets the course of NAV 1 and both
@@ -322,8 +339,8 @@ HOME does nothing. Differences from the real units:
   which; STEP on the left is the real unit's. Both buttons pressed together and the mode switch stay in the
   cockpit.
 - CDI switches the GNS 530 or the HSI between GPS and VLOC, as the MD41's VLOC/GPS key does beside the KLN
-  90B; in unit 2 it is the GNS 430's CDI key. GPSS (SHIFT, NAV) is the HSI's source switch below it, NAV 1 or
-  RNAV.
+  90B; in unit 2 it is the CDI key of the GNS 430 or of PMS50's GTN 650. GPSS (SHIFT, NAV) is the HSI's source
+  switch below it, NAV 1 or RNAV.
 - The RANGE knob works the primary navigator, and with SHIFT the secondary. Turned, it sets the map's range:
   the GNS's RNG key, and the GTN's inner knob, which zooms its map on the map page; clockwise zooms out, the
   GTN's knob turned the other way as in the [GTN profile](#tds-gtn-750xi-and-650xi). On a GTN's other pages
@@ -383,9 +400,9 @@ Does nothing in this profile: TEST, GPSS and ½ BANK (as in the G1000 NXi profil
 
 Cheat sheet: [Carenado C182T](aircraft/carenado-c182t.md).
 
-Carenado's CT182T Skylane with the G1000 and the KAP 140. Both are taken to be the sim's own: its product
-pages name the "default MSFS G1000" and the "default KAP140" autopilot, and in MSFS 2024 that G1000 is Working
-Title's NXi, as users report. Its KAP 140 is Carenado's own, though, and takes none of the sim's KAP 140
+Carenado's CT182T Skylane with the G1000 and the KAP 140. The G1000 is taken to be the sim's own: the product
+pages name the "default MSFS G1000", in MSFS 2024 Working Title's NXi, as users report. They also name the
+"default KAP140" autopilot, but the C182T's KAP 140 is Carenado's own and takes none of the sim's KAP 140
 events: the profile sends what its buttons and knob send, as the sim's Behaviors window shows their mouse
 code. A key toggles its input event (`B:AS1000_PFD_1_AP_1_Toggle`, `_HEADING_MODE_`, `_NAV_MODE_`,
 `_APPROACH_BUTTON_`, `_BACKCOURSE_BUTTON_` and `_ALTITUDE_BUTTON_Toggle`), but UP and DN push theirs
@@ -403,7 +420,8 @@ full; the inner ring dims its two cabin lights together, and the cabin light pus
 as a project the C182T is flown with sets them. VNV and SHIFT, VNV are the vertical speed calculator, as in
 the GNS profile; VNV takes the NXi's required vertical speed first ([VNV without VNAV](#vnv-without-vnav)).
 
-Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS, ½ BANK and ARM (as in the GNS profile).
+Does nothing in this profile: TEST, FD, YD, FLC, LVL, GPSS and ½ BANK (as in the GNS profile), ARM (what the
+ARM key of Carenado's KAP 140 sends has not been looked at yet).
 
 ### VNV without VNAV
 
@@ -423,20 +441,13 @@ own, so the rate stays as set until you press VNV again.
    and then presses VS ENG, when the autopilot is engaged, not in VS and not on a glideslope, all on press.
    With the autopilot off, VNV only sets the rate; an autopilot may take the present vertical speed when it
    engages, so press VNV again after engaging it.
-3. The tables also hold a recalculation (`parts.follow()`) for a profile that runs code over and over, which
-   the panel's project does not. Run so, VNV works the rate out anew every 30 s from where you are, so a change
-   of speed or wind, or a turn, is taken up. It stops recalculating when VS ends (the altitude captured, another
-   mode), when you change the rate yourself (the AP rings, UP and DN), and with 100 ft or less to go, no
-   distance left (the waypoint passed) or 30 knots or less over the ground (in the C182T, not while the NXi
-   gives a required descent, below), first setting 300 ft/min toward the selected altitude, up or down (0
-   ft/min in a climb too slow, below); the autopilot's capture then ends the climb or descent. With the
-   panel's project, press VNV again now and then.
+3. Press VNV again now and then, as a change of speed or wind, or a turn, changes the rate it takes. The
+   autopilot's capture of the altitude ends the climb or descent.
 
 Neither autopilot minds the airspeed in VS, so VNV guards it with the aircraft's own speeds from the sim: it
 starts a climb only at 1.3 times the stall speed (`DESIGN SPEED VS1`) or faster, and a descent only below 95 %
-of Vne (the barber pole, `AIRSPEED BARBER POLE`). While recalculating, a climb that slows below 1.3 times the
-stall speed levels off (0 ft/min), and a descent that reaches 95 % of Vne eases to 300 ft/min; VNV then stops
-recalculating, and the power and the rate are yours to set.
+of Vne (the barber pole, `AIRSPEED BARBER POLE`). It looks at the speed only as you press it: after that,
+nothing guards the climb or descent, and the power and the rate are yours to watch.
 
 VNV does nothing without a distance or at 30 knots or less (in the C182T, unless the NXi gives a required
 vertical speed for a descent, below), or within 100 ft of the selected altitude. VNV has no amber legend, so
@@ -462,13 +473,8 @@ The Bonanza's VNV has been flown with the IFR-1's profile of the time: from ALT 
 297B's former rate and a second press set VNV's. With the panel's project, press VNV again in VS. To check
 there:
 
-- The recalculation: every 30 s the rate set follows the distance and ground speed; setting the rate with the
-  AP rings (within 5 s of VS engaging or a tap of their push, or with ⇆ held) stops it, and so do the
-  altitude's capture and a climb below 1.3 times the stall speed, which levels off first. Whether the KAS 297B
-  and the KAP 140 take a rate set from outside while already in VS.
+- Whether the KAS 297B and the KAP 140 take a rate set from outside while already in VS.
 - A climb: VNV with the selected altitude above starts VS up, and the KAS 297B captures the altitude at the top.
-- The end of a recalculation: within 100 ft, with no distance left or at 30 knots or less it sets 300 ft/min
-  toward the selected altitude, up or down, and the KAS 297B or KAP 140 then captures the altitude.
 - That the selected altitude is the sim's first autopilot altitude (`AUTOPILOT ALTITUDE LOCK VAR:1`) in the
   KAP 140 and the KAS 297B, also in ALT hold, where the sim's KAP 140 holds its altitude in the second. If VNV
   does nothing in ALT hold after you set a lower altitude, it is not.
@@ -483,8 +489,8 @@ there:
 - That the KAP 140 enters VS on `AP_PANEL_VS_ON`, as its ALT key makes it do, and holds the rate set right
   after it (`AP_VS_VAR_SET_ENGLISH`). Its display shows VS and the rate for 3 s as it enters VS; a rate set
   while it already flies VS is not shown.
-- That the KAP 140 captures the selected altitude after VS (ARM on its display). Its ARM key does nothing in
-  the sim, so if it does not, press ALT at the altitude; else the aircraft goes on through it.
+- That the KAP 140 captures the selected altitude after VS (ARM on its display). The panel's ARM does nothing
+  in these profiles, so if it does not, press ALT at the altitude; else the aircraft goes on through it.
 - That the KAS 297B takes the rate (Black Square's guide says the native VS events keep working) and shows it
   for 2 s, and that it arms the altitude capture. If ARM is not lit, press ALT ARM (SHIFT, ALT); else the
   aircraft goes on through the selected altitude.
@@ -528,10 +534,11 @@ own, so one of each kind makes a whole profile:
   altimeter).
 - Navigators: `g1000` or `g3x` for both units, or one for each unit: `gns530`, `gns430`, TDS's GTN as TDS
   numbers it in the aircraft (`gtn750-tds1`, `gtn750-tds2`, `gtn650-tds1`, `gtn650-tds2`), PMS50's GTN
-  (`gtn750-pms50`, `gtn650-pms50`, by PMS50's list of its events: in unit 2 as its COM 2 unit, `GTN750_2_` or
-  `GTN650_2_`), or `none` for radios alone. A navigator of one unit takes that unit's keys and FMS knob and
-  its map on the RANGE knob, without SHIFT in unit 1 and with SHIFT in unit 2: turned, the map's range; tilted
-  up and down, the COM volume; pushed, a GTN's volume push, as in the [GTN profile](#tds-gtn-750xi-and-650xi).
+  (`gtn750-pms50`, `gtn650-pms50`, by PMS50's list of its events, but FPL and CDI by HubHop's presets, as in
+  the [Bonanza profile](#black-square-bonanza): in unit 2 as its COM 2 unit, `GTN750_2_` or `GTN650_2_`), or
+  `none` for radios alone. A navigator of one unit takes that unit's keys and FMS knob and its map on the
+  RANGE knob, without SHIFT in unit 1 and with SHIFT in unit 2: turned, the map's range; tilted up and down,
+  the COM volume; pushed, a GTN's volume push, as in the [GTN profile](#tds-gtn-750xi-and-650xi).
 
 Two ways to join them:
 

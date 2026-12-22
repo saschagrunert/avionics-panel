@@ -152,11 +152,9 @@ def unit(variable):
     if variable in ("GROUND VELOCITY", "AIRSPEED INDICATED", "AIRSPEED BARBER POLE", "DESIGN SPEED VS1"):
         return "knots"
     if variable in ("E:SIMULATION TIME", "E:ABSOLUTE TIME"):
-        return "seconds"                                 # the sim's clock, VNV's recalculation (parts.follow)
-    if variable == "AUTOPILOT VERTICAL HOLD VAR":
-        return "feet per minute"
-    if variable.endswith((parts.VNV_RATE, parts.VNV_NEXT, parts.VNV_SETTLED, parts.KEPT_AT)):
-        return "number"                                  # and the sim's time a setting was kept at (parts.keep)
+        return "seconds"                                 # the sim's clocks (parts.NOW, parts.WHEN)
+    if variable.endswith(parts.KEPT_AT):
+        return "number"                                  # the sim's time a setting was kept at (parts.keep)
     if variable == "GPS WP DISTANCE":
         return "nmiles"
     if variable == "TRANSPONDER CODE":

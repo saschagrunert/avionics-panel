@@ -58,6 +58,7 @@ C182T_AUTOPILOT = {
     "ALT_1000_UP": "1 (>B:AS1000_ControlPad_1_Altitude_1000_Inc)",
     "ALT_1000_DN": "1 (>B:AS1000_ControlPad_1_Altitude_1000_Dec)",
 }
+C182T_UNMAPPED = {"ARM": "what the ARM key of Carenado's KAP 140 sends has not been looked at yet"}
 
 # COWS DA40: the standby altimeter, set with the PFD's BARO knob and STD as the NXi sets its own (g1000.COCKPIT). It
 # reads L:KOHLSMAN SETTING HG:2 (inHg), which only its own knob sets, 0.01 inHg a detent from 28 to 31.5 (the knob's

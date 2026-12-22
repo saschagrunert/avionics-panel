@@ -41,8 +41,8 @@ The ALT/HDG knob:
 - Plain: the outer ring sets ALT, the inner knob HDG, and the push syncs the heading, as on the G1000. ALT
   gets the bigger outer ring: it changes most per flight and is easier to spin.
 - With SHIFT: the outer ring sets BARO, the inner knob CRS, as on the G1000's CRS/BARO knob. The push sets
-  BARO to standard (STD), for transition altitudes in Europe; pressed again, it returns to the setting before
-  (not in the G3X profile). Centring the course is a key: CRS CTR (SHIFT, HDG).
+  BARO to standard (STD), for transition altitudes in Europe; pressed again, it returns to the setting
+  before. Centring the course is a key: CRS CTR (SHIFT, HDG).
 - BARO and CRS have no knob of their own: a knob stays shifted while it is turned (both rings, 5 s after the
   last detent), so setting either is one tap and then turning, and a fourth dual knob would make the panel
   wider.

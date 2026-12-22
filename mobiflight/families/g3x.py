@@ -49,20 +49,21 @@ AUTOPILOT = part("gfc500", "GFC 500", "autopilot", {1: parts.GARMIN_SHARED}, {1:
 
 # the cockpit: CRS CTR, the course to the VOR, or the localizer's, on the NAV the CDI shows, as the G3X's Course
 # knob push sets it; with SHIFT the course of what the CDI shows and the altimeter of index 1, the G3X's
-# (GduDefsConfig.ts), and STD, which only sets STD: Working Title's G3X is taken to keep STD as a mode of its own,
-# as the G1000 NXi does (g1000.py), which KOHLSMAN_SET would not leave, so the push does not toggle it as
-# parts.STD_TOGGLE does; the G3X's GPS follows the sim's GPS OBS (use-sim-obs by default: FmsConfig.ts,
-# GarminObsLNavModule.ts). KOHLSMAN_INC and _DEC with the altimeter's index, as the G3X's own knob sends them
-# (Gdu460PfdInstrumentsView.tsx), though the SDK's Key Events list no parameter for them. The radios, ADF,
+# (GduDefsConfig.ts), whose STD toggles as parts.STD_TOGGLE: the G3X has no STD mode of its own, unlike the G1000 NXi
+# (g1000.py), and its Baro dialog sets the pressure with KOHLSMAN_SET too (G3XAltimeter.tsx). Its STD BARO label
+# follows L:XMLVAR_Baro1_ForcedToSTD (ADC.ts), which Working Title's source only reads: whether an aircraft sets it is
+# to check in the sim (docs/using/mapping.md). The G3X's GPS follows the sim's GPS OBS (use-sim-obs by default:
+# FmsConfig.ts, GarminObsLNavModule.ts). KOHLSMAN_INC and _DEC with the altimeter's index, as the G3X's own knob sends
+# them (Gdu460PfdInstrumentsView.tsx), though the SDK's Key Events list no parameter for them. The radios, ADF,
 # transponder and audio panel are the sim's own, on its data bar (parts.py).
 COCKPIT = parts.cockpit("g3x", "G3X Touch", {
     "CRS_CTR": f"(A:GPS DRIVES NAV1, Bool) ! if{{ {parts.nav(parts.CENTRE)} }}",
     "CRS_1_UP": parts.cdi(k("GPS_OBS_INC"), k("VOR#_OBI_INC")),
     "CRS_1_DN": parts.cdi(k("GPS_OBS_DEC"), k("VOR#_OBI_DEC")),
     **parts.course_fast(parts.cdi),
-    "BARO_UP": k("KOHLSMAN_INC", 1),
-    "BARO_DN": k("KOHLSMAN_DEC", 1),
-    **parts.STD,
+    "BARO_UP": f"{k('KOHLSMAN_INC', 1)} {parts.FORGET_BARO}",
+    "BARO_DN": f"{k('KOHLSMAN_DEC', 1)} {parts.FORGET_BARO}",
+    **parts.STD_TOGGLE,
 })
 
 _TOUCH = "a touchscreen function of the G3X Touch: its bezel has only D→, MENU, BACK (CLR), NRST and the knobs"

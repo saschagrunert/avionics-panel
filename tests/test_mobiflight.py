@@ -4,7 +4,9 @@ workflows through the simulated panel and the profile to the codes, and the docs
 import json
 import os
 import re
+import subprocess
 import uuid
+import zipfile
 from types import SimpleNamespace
 
 import buttonmap as BM
@@ -304,6 +306,7 @@ def test_every_key_event_is_one_the_sdk_lists():
 _WT_G1000 = "Working Title's G1000 NXi (msfs-avionics-mirror)"
 _WT_GNS = "Working Title's GNS (InteractionEvent.ts)"
 _PMS50 = "PMS50's GTN (PMS50's GTN750 events, which Black Square's guide follows)"
+_HUBHOP_GTN = "PMS50's GTN (HubHop's presets of the GTN 750; the GTN 650's by analogy)"
 _BLACK_SQUARE = "Black Square's Bonanza guide, or a project the Bonanza is flown with"
 SOURCES = {
     "A:": "the simulator's simulation variables (the SDK's lists)",
@@ -315,6 +318,8 @@ SOURCES = {
     "H:AS530_": _WT_GNS,
     "H:AS430_": _WT_GNS,
     "H:KAP140_": "the sim's KAP140.js and the newer KAP 140 (HubHop's presets)",
+    **{f"H:GTN{unit}_{name}": _HUBHOP_GTN for unit in ("750", "750_2", "650", "650_2")
+       for name in ("CDI", "GoToPage-HOME-PageFlighPlan")},              # ahead of the prefixes they begin with
     "H:GTN750_": _PMS50,
     "H:GTN650_": _PMS50,
     **dict.fromkeys(("L:AvionicsPanel_", "L:AvPanel_VNV"), "the profiles' own"),
@@ -524,9 +529,9 @@ SETS = {
     "g3x": """
         ADF_SWAP=K:ADF1_RADIO_SWAP ADF_SWAP@2=K:ADF1_RADIO_SWAP ALT=K:AP_ALT_HOLD ALT_1000_DN=1000,K:AP_ALT_VAR_DEC
         ALT_1000_UP=1000,K:AP_ALT_VAR_INC ALT_100_DN=K:AP_ALT_VAR_DEC ALT_100_UP=K:AP_ALT_VAR_INC AP=K:AP_MASTER
-        APR=K:AP_APR_HOLD BARO_DN=1,K:KOHLSMAN_DEC
-        BARO_STD=1,K:BAROMETRIC_STD_PRESSURE
-        BARO_UP=1,K:KOHLSMAN_INC
+        APR=K:AP_APR_HOLD BARO_DN=1,K:KOHLSMAN_DEC,0,L:AvionicsPanel_Baro
+        BARO_STD=1013.23,-,0.1,0,-,2,-,2,30,+,16,K:KOHLSMAN_SET,0,L:AvionicsPanel_Baro,L:AvionicsPanel_Baro,L:AvionicsPanel_Baro_KeptAt,1,K:BAROMETRIC_STD_PRESSURE
+        BARO_UP=1,K:KOHLSMAN_INC,0,L:AvionicsPanel_Baro
         CABIN_LT=K:TOGGLE_CABIN_LIGHTS CDI=K:TOGGLE_GPS_DRIVES_NAV1 CDI@2=K:TOGGLE_GPS_DRIVES_NAV1
         CLR=H:AS3X_Touch_1_Back_Push CLR@2=H:AS3X_Touch_2_Back_Push
         CRS_10_DN=10,-,K:GPS_OBS_SET,2,10,-,K:VOR2_SET,10,-,K:VOR1_SET
@@ -639,7 +644,8 @@ SETS = {
         BARO_STD=1013.23,-,0.1,0,-,2,-,2,30,+,16,K:KOHLSMAN_SET,2,K:2:KOHLSMAN_SET,0,L:AvionicsPanel_Baro,1,K:BAROMETRIC_STD_PRESSURE,2,K:BAROMETRIC_STD_PRESSURE,L:AvionicsPanel_Baro,L:AvionicsPanel_Baro_KeptAt,1,K:BAROMETRIC_STD_PRESSURE,2,K:BAROMETRIC_STD_PRESSURE
         BARO_UP=0.3386389,1,+,0.3386389,16,K:KOHLSMAN_SET,2,K:2:KOHLSMAN_SET,0,L:AvionicsPanel_Baro BC=K:AP_BC_HOLD
         CABIN_LT=0,1,L:var_LIGHTING_Push_Cockpit_1,L:var_LIGHTING_Push_Cockpit_2,L:var_LIGHTING_Push_Cockpit_3,L:var_LIGHTING_Push_Cockpit_4,L:var_LIGHTING_Push_Cockpit_5,L:var_LIGHTING_Push_Cockpit_6,L:OatMapCompassLightButton_2,L:var_OatMapCompassLightButton_2
-        CDI=K:TOGGLE_GPS_DRIVES_NAV1 CDI@2=H:AS430_CDI_Push CLR=H:AS530_CLR_Push,H:GTN750_BACK,H:KLN90B_CLR_Push
+        CDI=K:TOGGLE_GPS_DRIVES_NAV1 CDI@2=H:AS430_CDI_Push,H:GTN650_2_CDI,H:GTN650_CDI
+        CLR=H:AS530_CLR_Push,H:GTN750_BACK,H:KLN90B_CLR_Push
         CLR@2=H:AS430_CLR_Push,H:GTN650_2_BACK,H:GTN650_BACK CRS_10_DN=10,-,K:VOR1_SET CRS_10_UP=10,+,K:VOR1_SET
         CRS_1_DN=K:VOR1_OBI_DEC CRS_1_UP=K:VOR1_OBI_INC CRS_CTR=K:VOR1_SET,180,+,K:VOR1_SET
         DIRECT=H:AS530_DirectTo_Push,2,K:GPS_DIRECTTO_BUTTON,H:GTN750_DirectToPush,H:KLN90B_DCT_Push/4,K:GPS_DIRECTTO_BUTTON
@@ -659,7 +665,9 @@ SETS = {
         FMS_OUTER_CCW@2=H:AS430_RightLargeKnob_Left,8,K:GPS_GROUP_KNOB_DEC,24,K:GPS_GROUP_KNOB_DEC,H:GTN650_2_KnobLargeDec,H:GTN650_KnobLargeDec
         FMS_OUTER_CW=H:AS530_RightLargeKnob_Right,0,K:GPS_GROUP_KNOB_INC,H:GTN750_KnobLargeInc,H:KLN90B_RightLargeKnob_Right
         FMS_OUTER_CW@2=H:AS430_RightLargeKnob_Right,8,K:GPS_GROUP_KNOB_INC,24,K:GPS_GROUP_KNOB_INC,H:GTN650_2_KnobLargeInc,H:GTN650_KnobLargeInc
-        FPL=H:AS530_FPL_Push FPL@2=H:AS430_FPL_Push GPSS=L:var_rnavDrivesHsi HALF_BANK=5,+,100,L:var_RadarTilt
+        FPL=H:AS530_FPL_Push,H:GTN750_GoToPage-HOME-PageFlighPlan
+        FPL@2=H:AS430_FPL_Push,H:GTN650_2_GoToPage-HOME-PageFlighPlan,H:GTN650_GoToPage-HOME-PageFlighPlan
+        GPSS=L:var_rnavDrivesHsi HALF_BANK=5,+,100,L:var_RadarTilt
         HDG=K:AP_PANEL_HEADING_HOLD HOME=2,K:GPS_MENU_BUTTON,H:GTN750_HomePush/4,K:GPS_MENU_BUTTON
         HOME@2=10,K:GPS_MENU_BUTTON,26,K:GPS_MENU_BUTTON,H:GTN650_2_HomePush,H:GTN650_HomePush/12,K:GPS_MENU_BUTTON,28,K:GPS_MENU_BUTTON
         LVL=1,+,5,L:var_dmeMode MAP=H:AS530_CLR_Push_Long MAP@2=H:AS430_CLR_Push_Long
@@ -1033,10 +1041,10 @@ TOGGLED_STD = sorted(key for key in FAMILIES if FAMILIES[key].DEVICE[1]["BARO_ST
 
 
 def test_std_names_the_altimeter():
-    # BAROMETRIC_STD_PRESSURE takes the index of the altimeter (the SDK): the first one; the G3X Touch sends it
-    # alone, the Bendix/King cockpits as STD_TOGGLE does (below), the Bonanza to both its altimeters
-    assert TOGGLED_STD == ["gns", "gtn"]
-    assert run(FAMILIES["g3x"].DEVICE[1]["BARO_STD"]) == [("K:BAROMETRIC_STD_PRESSURE", 1)]
+    # BAROMETRIC_STD_PRESSURE takes the index of the altimeter (the SDK): the first one; the G3X Touch and the
+    # Bendix/King cockpits send it as STD_TOGGLE does (below), the Bonanza to both its altimeters
+    assert TOGGLED_STD == ["g3x", "gns", "gtn"]
+    assert parts.STD == "1 (>K:BAROMETRIC_STD_PRESSURE)"
 
 
 @pytest.mark.parametrize("key", TOGGLED_STD)
@@ -1058,9 +1066,10 @@ def test_std_pressed_again_returns_to_the_setting_before(key):
     for qnh in (1013.0, 1012.87, 1013.55, 1020.0):
         assert run(code, {"KOHLSMAN SETTING MB:1": qnh, "L:AvionicsPanel_Baro": 1003.0, **CLOCK}) == [
             ("L:AvionicsPanel_Baro", qnh), (at, FLIGHT + 50), ("K:BAROMETRIC_STD_PRESSURE", 1)]
-    # a turn of the BARO ring forgets the setting kept
+    # a turn of the BARO ring forgets the setting kept (the G3X's knob names its altimeter)
+    index = 1 if key == "g3x" else None
     for button, event in (("BARO_UP", "K:KOHLSMAN_INC"), ("BARO_DN", "K:KOHLSMAN_DEC")):
-        assert run(FAMILIES[key].DEVICE[1][button]) == [(event, None), ("L:AvionicsPanel_Baro", 0)]
+        assert run(FAMILIES[key].DEVICE[1][button]) == [(event, index), ("L:AvionicsPanel_Baro", 0)]
 
 
 def test_the_da40s_standby_altimeter_follows_the_pfd():
@@ -1168,8 +1177,8 @@ NOW = 1000                     # the sim's clock in flight() (E:SIMULATION TIME,
 
 
 def followed(rate):
-    """What VNV keeps after setting a rate, for its recalculation (parts.follow): the rate, that it follows, and
-    when it next works the rate out"""
+    """What VNV keeps after setting a rate, for the IFR-1's profiles (parts.VNV_ACTIVE): the rate, that it is on, and
+    its next update"""
     return [(f"L:{parts.VNV_RATE}", rate), (f"L:{parts.VNV_ACTIVE}", 1),
             (f"L:{parts.VNV_NEXT}", NOW + parts.VNV_INTERVAL)]
 
@@ -1320,152 +1329,10 @@ def test_gps_last_keeps_each_read_once_and_the_gps_distance_last():
     assert part.gps_last([tds, "x"]) == (tds, "x") and part.gps_last([]) == ()
 
 
-FOLLOWING = {f"L:{parts.VNV_ACTIVE}": 1, f"L:{parts.VNV_RATE}": -400, f"L:{parts.VNV_NEXT}": NOW + 30,
-             "AUTOPILOT VERTICAL HOLD": 1, "AUTOPILOT VERTICAL HOLD VAR:1": -400, "AUTOPILOT MASTER": 1}
-
-
 def test_a_codes_name_leaves_out_vnvs_bookkeeping():
     # the card's VNV line, and MobiFlight's item name, list what a pilot recognises: VNV's own variables made the
     # Bonanza's card spill onto a second page
     assert profile.label(FAMILIES[BONANZA].DEVICE[1]["VNV"]) == "AP_VS_VAR_SET_ENGLISH, kas297b_VsButton"
-    assert not any(name in profile.label(parts.follow()[1]) for name in profile.UNNAMED)
-
-
-def test_vnv_sets_its_rate_once_more_where_vs_engaged_with_another():
-    # settle() is the IFR-1's (ifr1-mobiflight runs it in its AP HDG light); tested here as parts.py is shared
-    # from ALT hold, the KAS 297B's VS ENG takes the rate it showed, not VNV's set in the same code: a second after
-    # the press, within its 5 s, with VS engaged at another rate, VNV's is set again, once, as a second press would;
-    # where VS holds VNV's rate, nothing, and done, so a turn of yours after it stays
-    settle = parts.settle()
-    well_formed(settle)
-    every_path(settle)
-    fresh = {**flight(gps=20), **FOLLOWING, f"L:{parts.VNV_SETTLED}": 0}           # a rate set it has not looked at
-    fresh["E:SIMULATION TIME"] = NOW + 1.5                                         # the KAS 297B had its frames
-    other = {**fresh, "AUTOPILOT VERTICAL HOLD VAR:1": 0}
-    assert run(settle, {**other, "E:SIMULATION TIME": NOW + 0.5}) == []            # not in the first second
-    for back in (NOW - 500, NOW - 1):                                              # the clock gone back: nothing
-        assert run(settle, {**other, "E:SIMULATION TIME": back}) == []
-    state = dict(other)
-    assert run(settle, state) == [("K:AP_VS_VAR_SET_ENGLISH", -400), (f"L:{parts.VNV_SETTLED}", NOW + 30)]
-    assert run(settle, {**state, f"L:{parts.VNV_SETTLED}": NOW + 30}) == []        # once: a turn of yours stays
-    assert run(settle, {**other, "AUTOPILOT VERTICAL HOLD": 0}) == []               # not in VS yet: later
-    assert run(settle, fresh) == [(f"L:{parts.VNV_SETTLED}", NOW + 30)]            # VS holds VNV's rate: done
-    late = {**other, "E:SIMULATION TIME": NOW + 6}                                 # the 5 s passed: done
-    assert run(settle, late) == [(f"L:{parts.VNV_SETTLED}", NOW + 30)]
-    assert run(settle, {**other, f"L:{parts.VNV_ACTIVE}": 0}) == []               # not following
-    off = {**other, f"L:{parts.VNV_ACTIVE}": 0, f"L:{parts.VNV_SETTLED}": NOW - 20}
-    assert run(settle, off) == [(f"L:{parts.VNV_SETTLED}", 0)]                     # stopped: the next press is one
-    early = {**other, f"L:{parts.VNV_NEXT}": 33, "E:SIMULATION TIME": 4.5}         # pressed in the flight's first 5 s
-    assert run(settle, early) == [(f"L:{parts.VNV_SETTLED}", 33)]                  # (another flight's, just loaded):
-    assert profile.label(settle) == "AP_VS_VAR_SET_ENGLISH"
-
-
-def test_settle_looks_after_a_press_not_after_a_recalculation():
-    # a recalculation moves VNV_NEXT on by more than its 30 s, as it runs only once VNV_NEXT passed: settle() takes its
-    # rate as settled, so a turn of yours in the second after it stays (follow() then stops VNV); a press while VNV
-    # follows, of either device's (the panel's code is the same), moves it by less, and settle() looks
-    settle, (_, update) = parts.settle(), parts.follow()
-    state = {**flight(gps=20), **FOLLOWING, f"L:{parts.VNV_SETTLED}": NOW + 30, "E:SIMULATION TIME": NOW + 30.02}
-    sent = run(update, state)
-    assert ("K:AP_VS_VAR_SET_ENGLISH", -400) in sent                               # it did recalculate
-    state.update(sent)
-    assert run(settle, state) == [(f"L:{parts.VNV_SETTLED}", NOW + 60.02)]         # settled at once, no look
-    state.update({f"L:{parts.VNV_SETTLED}": NOW + 60.02, "AUTOPILOT VERTICAL HOLD VAR:1": -500,
-                  "E:SIMULATION TIME": NOW + 31.5})                                # your turn, a second later
-    assert run(settle, state) == []
-    # VNV pressed again 10 s later, VS at another rate: VNV_NEXT moves on by 10 s only, and settle() looks
-    state.update({f"L:{parts.VNV_NEXT}": NOW + 71.5, "E:SIMULATION TIME": NOW + 43})
-    assert run(settle, state) == [("K:AP_VS_VAR_SET_ENGLISH", -400), (f"L:{parts.VNV_SETTLED}", NOW + 71.5)]
-    assert "1 (>L:AvPanel_VNV)" in parts.descent()                               # the panel's press code, unchanged
-
-
-def test_settle_leaves_a_recalculation_alone_after_a_press_in_a_flights_first_seconds():
-    # a press in a flight's first 5 s is settled without a look, so the recalculation after it is taken as one and a
-    # turn of yours in the second after it stays
-    settle, (_, update) = parts.settle(), parts.follow()
-    state = {**flight(gps=20), **FOLLOWING, f"L:{parts.VNV_NEXT}": 33, f"L:{parts.VNV_SETTLED}": 0,
-             "E:SIMULATION TIME": 3.5}                                             # VNV pressed at 3 s
-    state.update(run(settle, state))
-    state["E:SIMULATION TIME"] = 33.1
-    sent = run(update, state)
-    assert ("K:AP_VS_VAR_SET_ENGLISH", -400) in sent                               # it did recalculate
-    state.update(sent)
-    state.update(run(settle, state))
-    state.update({"AUTOPILOT VERTICAL HOLD VAR:1": -700, "E:SIMULATION TIME": 34.5})   # your turn
-    assert run(settle, state) == []
-
-
-def test_vnvs_recalculation_codes_are_well_formed_and_fit():
-    # each of the two codes alone in MobiFlight's message, leaving the stack empty down every path (the light's read
-    # comes after it)
-    for args in ({"distances": (part.GPS_DISTANCE,), "required": None}, FAMILIES[BONANZA].VNV_ARGS,
-                 FAMILIES["carenado-c182t"].VNV_ARGS):
-        for code in parts.follow(**args):
-            well_formed(code)
-            every_path(code)
-
-
-def test_vnvs_recalculation_watches_the_rate_and_the_speed_guards():
-    watch, _ = parts.follow()
-    stop = (f"L:{parts.VNV_ACTIVE}", 0)
-
-    def watched(**changes):
-        return run(watch, {**flight(gps=20), **FOLLOWING, **changes})
-    assert watched() == []                                              # within 5 s of setting the rate: not yet
-    late = {"E:SIMULATION TIME": NOW + 6}
-    assert watched(**late) == []                                        # VS holds the rate set
-    assert watched(**late, **{"AUTOPILOT VERTICAL HOLD": 0}) == [stop]   # VS ended (captured, another mode)
-    assert watched(**late, **{"AUTOPILOT MASTER": 0}) == [stop]          # the autopilot off, its VS flag left on
-    assert watched(**{"E:SIMULATION TIME": NOW - 3600}) == [stop]           # the sim's clock gone back: no stale VNV
-    assert watched(**late, **{"AUTOPILOT VERTICAL HOLD VAR:1": -700}) == [stop]      # the rate changed by hand
-    assert watched(**late, **{"AUTOPILOT VERTICAL HOLD VAR:1": -430}) == []          # within 50 ft/min: the same
-    descent_fast = {**late, "AIRSPEED INDICATED": 195}
-    assert watched(**descent_fast) == [("K:AP_VS_VAR_SET_ENGLISH", -300), stop]      # at 95 % of Vne: ease, stop
-    climb = {**late, f"L:{parts.VNV_RATE}": 900, "AUTOPILOT VERTICAL HOLD VAR:1": 900}
-    assert watched(**climb) == []
-    assert watched(**climb, **{"AIRSPEED INDICATED": 75}) == [("K:AP_VS_VAR_SET_ENGLISH", 0), stop]   # level off
-    assert watched(**climb, **{"AIRSPEED INDICATED": 195}) == []        # fast in a climb: fine
-    assert watched(**late, **{f"L:{parts.VNV_ACTIVE}": 0, "AUTOPILOT VERTICAL HOLD": 0}) == []   # not following
-
-
-def test_vnvs_recalculation_works_the_rate_out_every_30_seconds():
-    _, update = parts.follow()
-
-    def updated(**changes):
-        return run(update, {**flight(gps=20), **FOLLOWING, **changes})
-    assert updated(**{"E:SIMULATION TIME": NOW + 29}) == []                 # not due yet
-    due = NOW + 31
-    later = flight(7000, 4000, 120, gps=5)                              # 3000 ft in 2.5 min: 1200 ft/min
-    assert run(update, {**later, **FOLLOWING, "E:SIMULATION TIME": due}) == [
-        ("K:AP_VS_VAR_SET_ENGLISH", -1200), (f"L:{parts.VNV_RATE}", -1200),
-        (f"L:{parts.VNV_NEXT}", due + parts.VNV_INTERVAL)]
-    # where the new rate may not be flown: 300 ft/min toward the selected altitude, then stop
-    stop = (f"L:{parts.VNV_ACTIVE}", 0)
-    for case, eased in ((flight(4050, 4000, gps=5), -300),             # 100 ft or less to go
-                        (flight(gps=0), -300),                          # no distance any more (waypoint passed)
-                        (flight(gps=20, ias=195), -300),                # a descent at 95 % of Vne
-                        (flight(3000, 7500, gps=10, ias=70), 0)):       # a climb too slow: level off
-        assert run(update, {**case, **FOLLOWING, "E:SIMULATION TIME": due}) == [
-            stop, ("K:AP_VS_VAR_SET_ENGLISH", eased), (f"L:{parts.VNV_RATE}", eased),
-            (f"L:{parts.VNV_NEXT}", due + parts.VNV_INTERVAL)], case
-    assert updated(**{"E:SIMULATION TIME": due, f"L:{parts.VNV_ACTIVE}": 0}) == []
-    # a stale VNV (another flight, or the panel's project alone) sends nothing with VS not flown; watch stops it
-    assert updated(**{"E:SIMULATION TIME": due, "AUTOPILOT MASTER": 0, "AUTOPILOT VERTICAL HOLD": 0}) == []
-    assert updated(**{"E:SIMULATION TIME": due, "AUTOPILOT VERTICAL HOLD": 0}) == []
-
-
-def test_vnvs_recalculation_eases_toward_the_selected_altitude_either_way():
-    # within 100 ft of it: 300 ft/min up to one above, down to one below, but level (0) in a climb too slow (below 1.3
-    # times the stall speed, 78 kt here), then stop
-    _, update = parts.follow()
-    due, stop = NOW + 31, (f"L:{parts.VNV_ACTIVE}", 0)
-    for case, eased in ((flight(4920, 5000, gps=10, ias=120), 300), (flight(4920, 5000, gps=10, ias=70), 0),
-                        (flight(5080, 5000, gps=10, ias=120), -300), (flight(5080, 5000, gps=10, ias=70), -300),
-                        (flight(8000, 4000, 30, gps=20), -300),           # 30 kt or less over the ground
-                        (flight(3000, 7500, 25, gps=20), 300)):
-        assert run(update, {**case, **FOLLOWING, "E:SIMULATION TIME": due}) == [
-            stop, ("K:AP_VS_VAR_SET_ENGLISH", eased), (f"L:{parts.VNV_RATE}", eased),
-            (f"L:{parts.VNV_NEXT}", due + parts.VNV_INTERVAL)], case
 
 
 def test_the_c182t_vnv_takes_the_g1000_nxis_required_rate_first():
@@ -1908,6 +1775,14 @@ def test_command_line_from_a_saved_project(tmp_path, capsys, monkeypatch, key):
     report(capsys.readouterr().err, key, PANEL)
 
 
+def test_command_line_from_a_bound_profile(tmp_path):
+    # another family bound as a saved profile is (docs/using/mapping.md): its two joysticks, none of its rows
+    bound, out = tmp_path / "bound.mfproj", tmp_path / "new.mfproj"
+    bound.write_bytes(profile.dumps(build(key="g3x")).encode())
+    cli.main(["--family", "g1000", "--from", str(bound), "-o", str(out)])
+    assert out.read_bytes().decode() == profile.dumps(build(key="g1000"))
+
+
 def test_the_project_read_is_never_written_over(tmp_path, capsys, monkeypatch):
     # a saved project named as the download, read with --from, keeps the user's own bindings: refused, unwritten
     monkeypatch.chdir(tmp_path)
@@ -1959,7 +1834,6 @@ def test_the_command_line_stamps_with_the_commit_of_version_py(tmp_path, monkeyp
     cli.main(["--family", "g1000", "--stamp", "test", "-o", str(out)])
     assert json.loads(out.read_text(encoding="utf-8"))["Name"] == "Avionics Panel: G1000 NXi (test)"
     cli.main(["--parts-zip", str(parts)])
-    import zipfile
     with zipfile.ZipFile(parts) as z:
         assert all(json.loads(z.read(n))["Name"].endswith(" (2026-11-14, 5d1c305)") for n in z.namelist())
     assert profile.version() is None or re.fullmatch(r"\d{4}-\d\d-\d\d, [0-9a-f]{7,40}", profile.version())
@@ -2056,9 +1930,27 @@ def test_every_unmapped_button_of_a_part_has_a_reason(key):
 
 
 def test_compose_refuses_a_keyword_it_does_not_know():
-    # unmapped= is gone (an aircraft's reasons are its parts'): a lower-case keyword fails rather than being kept
+    # an aircraft's own reasons are reasons=: another lower-case keyword fails rather than being kept
     with pytest.raises(TypeError, match="unmapped"):
         part.compose("x", AUTOPILOTS["kap140"], COCKPITS["g1000"], NAVIGATORS["g1000"], unmapped={1: {"FD": "x"}})
+
+
+def test_compose_takes_an_aircrafts_reasons_for_buttons_nothing_maps():
+    # in place of a part's reason, which stays as it is; none for a button that a part or the aircraft's rows map
+    def composed(**kwargs):
+        return part.compose("x", AUTOPILOTS["kap140"], COCKPITS["g1000"], NAVIGATORS["g1000"], **kwargs)
+    assert composed(reasons={1: {"ARM": "own"}}).UNMAPPED[1] == {**composed().UNMAPPED[1], "ARM": "own"}
+    for kwargs in ({"reasons": {1: {"AP": "x"}}}, {"rows": {1: {"ARM": "1 (>L:x)"}}, "reasons": {1: {"ARM": "x"}}}):
+        with pytest.raises(ValueError, match="not for a reason"):
+            composed(**kwargs)
+
+
+def test_the_c182ts_arm_reason_is_its_own_kap_140s():
+    # its KAP 140 is Carenado's, not the sim's KAP140.js, which the parts' reason is about
+    arm = {key: FAMILIES[key].UNMAPPED[1]["ARM"] for key in ("gns", "gtn", "carenado-c182t")}
+    assert "KAP140.js" in arm["gns"] and arm["gtn"] == arm["gns"]
+    assert "Carenado's" in arm["carenado-c182t"] and "the sim's" not in arm["carenado-c182t"]
+    assert not any("the sim's" in reason for reason in FAMILIES["carenado-c182t"].UNMAPPED[1].values())
 
 
 def test_part_refuses_a_part_that_misses_or_doubles_a_button_of_its_kind():
@@ -2218,7 +2110,6 @@ def test_command_line_with_parts(tmp_path):
 
 
 def test_the_parts_zip_holds_a_project_of_every_part(tmp_path):
-    import zipfile
     out, again = tmp_path / "parts.zip", tmp_path / "again.zip"
     cli.main(["--parts-zip", str(out), "--vfr", "1200"])
     cli.main(["--parts-zip", str(again), "--vfr", "1200"])
@@ -2308,6 +2199,24 @@ def test_an_output_through_a_link_replaces_the_file_it_points_to(tmp_path):
     assert sorted(os.listdir(tmp_path / "mobiflight")) == ["g1000.mfproj"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no named pipes in a folder on Windows")
+@pytest.mark.parametrize("args", [["--family", "g1000", "-o"], ["--parts-zip"]])
+def test_an_output_to_a_pipe_goes_through_it(tmp_path, args):
+    # a pipe or device is written to, not replaced by a file: /dev/null as root would be gone from the system
+    out, plain = tmp_path / "pipe", tmp_path / "plain"
+    cli.main([*args, str(plain)])
+    os.mkfifo(out)
+    reader = subprocess.Popen(["cat", str(out)], stdout=subprocess.PIPE)
+    try:
+        cli.main([*args, str(out)])
+        assert out.is_fifo() and sorted(os.listdir(tmp_path)) == ["pipe", "plain"]
+        got = reader.communicate(timeout=10)[0]
+    finally:
+        reader.kill()
+        reader.wait()
+    assert got == plain.read_bytes()
+
+
 def test_a_write_error_names_the_file_asked_for(tmp_path, monkeypatch):
     # not the new file replacing() writes first, which the user never named: in a folder that is not there, or
     # where a folder of that name takes the new file's place
@@ -2387,6 +2296,15 @@ def test_one_navigator_named_by_unit_goes_in_both_units():
     for unit in sorted(UNIT_NAVIGATORS):
         assert bool(every_code(UNIT_NAVIGATORS[unit](1)) & every_code(UNIT_NAVIGATORS[unit](2))) == \
             ("pms50" not in unit), unit
+
+
+def test_pms50s_gtn_opens_its_flight_plan_and_switches_its_cdi():
+    # as HubHop's presets of the GTN 750 name them ("PageFlighPlan"), the unit of COM 2 as GTN750_2_
+    for model in ("750", "650"):
+        for unit, prefix in ((1, f"GTN{model}_"), (2, f"GTN{model}_2_")):
+            table = UNIT_NAVIGATORS[f"gtn{model}-pms50"](unit).DEVICE[unit]
+            assert table["FPL"] == h(f"{prefix}GoToPage-HOME-PageFlighPlan"), (model, unit)
+            assert table["CDI"] == h(f"{prefix}CDI"), (model, unit)
 
 
 def test_the_command_line_takes_one_navigator_named_by_unit_in_both_units(tmp_path):

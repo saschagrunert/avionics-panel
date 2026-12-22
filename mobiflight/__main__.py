@@ -13,11 +13,12 @@ project as its tabs; or a zip with the quick-reference card and cheat sheet of e
 the cheat sheet of each profile as SVG (sheet.py); or
 MobiFlight's joystick definition, which labels the buttons (joystick.py). Without --from or --serials, MobiFlight
 asks for the two joysticks once when it opens the project (docs/using/mapping.md). With them, the project is bound to
-your joysticks: read, names and all, from a project saved in MobiFlight with ENT bound in unit 1 and in unit 2, or
-given by their serials, JS- and the DirectInput instance GUID, which names both "Avionics Panel". For joysticks of
-another name, as the simulator's vJoy devices, use --from: MobiFlight asks again for two joysticks of one name in a
-project that it does not find by name and serial (ControllerAutoBinder.cs). The project's name ends in the commit of
-the files, in a release's files (profile.VERSION), or in what --stamp gives. --list lists the profiles and the parts."""
+your joysticks: read, names and all, from a project saved in MobiFlight with ENT bound in unit 1 and in unit 2, or from
+a profile saved bound to them, or given by their serials, JS- and the DirectInput instance GUID, which names both
+"Avionics Panel". For joysticks of another name, as the simulator's vJoy devices, use --from: MobiFlight asks again for
+two joysticks of one name in a project that it does not find by name and serial (ControllerAutoBinder.cs). The project's
+name ends in the commit of the files, in a release's files (profile.VERSION), or in what --stamp gives. --list lists the
+profiles and the parts."""
 import argparse
 import os
 import sys
@@ -134,7 +135,8 @@ def main(argv=None):
                              "US)")
     joysticks = parser.add_mutually_exclusive_group()
     joysticks.add_argument("--from", dest="saved", metavar="GUIDS.mfproj",
-                           help="a project saved in MobiFlight with ENT bound in unit 1 and in unit 2")
+                           help="a project saved in MobiFlight with ENT bound in unit 1 and in unit 2, or a profile "
+                                "saved with the panel's two joysticks bound: its joysticks are taken, not its rows")
     joysticks.add_argument("--serials", nargs=2, metavar=("DEVICE1", "DEVICE2"),
                            help="the serials of the panel's joysticks, JS-<guid>: device 1 (128 buttons), "
                                 "device 2 (64)")

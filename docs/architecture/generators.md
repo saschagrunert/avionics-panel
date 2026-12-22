@@ -128,18 +128,19 @@ To add:
 - A profile of an avionics family: one line in `FAMILIES`, `compose()` of its parts. Its download needs, in
   [Mapping](../using/mapping.md), a link with its reference at the end of the file and its name in the
   `--family` list of the steps, its card's web link in Quick-reference cards, its words in
-  `mobiflight/sheet_text.py` and its cheat sheet's page with its web link in `docs/using/aircraft/` (tests check
-  these); a
-  line in [Compatibility](../using/compatibility.md) and its name in that page's opening list of profiles; and
-  its name in the `start.bat --family` lists of [Simulator](../using/simulator.md#legend) and of
+  `mobiflight/sheet_text.py`, its title in `TITLES` of `mobiflight/sheet.py` and its cheat sheet's page with
+  its web link in `docs/using/aircraft/` (tests check these); a line in
+  [Compatibility](../using/compatibility.md) and its name in that page's opening list of profiles; and its
+  name in the `start.bat --family` lists of [Simulator](../using/simulator.md#legend) and of
   `windows/README.txt`.
-- An aircraft: the same, with `rows=` for what the aircraft does its own way (its lighting, say), as the DA40's
-  and the C182T's lines in `FAMILIES` do with the tables in [aircraft.py](../../mobiflight/families/aircraft.py);
-  what it lacks is its parts' to say, as their reasons. An aircraft that puts any of several navigators in a
-  unit, as Black Square's Bonanza by its tablet, joins them there with `part.joined()`: each button sends the
-  codes of every one that maps it, in their order; its own rows replace theirs, and its reasons replace those
-  of buttons none of them maps. Rows and reasons are written as for unit 1, as for `part.navigator()`
-  (`PAN_UP`, not `S_PAN_UP`, for unit 2's map). The Bonanza's module
+- An aircraft: the same, with `rows=` for what the aircraft does its own way (its lighting, say), as the
+  DA40's and the C182T's lines in `FAMILIES` do with the tables in
+  [aircraft.py](../../mobiflight/families/aircraft.py); what it lacks is its parts' to say, as their reasons,
+  or its own where theirs do not hold (`reasons=`). An aircraft that puts any of several navigators in a unit,
+  as Black Square's Bonanza by its tablet, joins them there with `part.joined()`: each button sends the codes
+  of every one that maps it, in their order; its own rows replace theirs, and its reasons replace those of
+  buttons none of them maps. Rows and reasons are written as for unit 1, as for `part.navigator()` (`PAN_UP`,
+  not `S_PAN_UP`, for unit 2's map). The Bonanza's module
   ([black_square_bonanza.py](../../mobiflight/families/black_square_bonanza.py)) does that with the GNS, GTN
   and KLN 90B navigators, and joins them to its KFC 150 part and the Bendix/King cockpit with its own rows.
 - An event or variable that no profile used before: its line in `tests/key_events.txt` or `tests/inputs.txt`,

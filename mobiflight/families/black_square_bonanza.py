@@ -16,13 +16,14 @@ variables (TDSGTNXI750U1_), and PMS50's GTN as H: events (GTN750_, GTN650_; PMS5
 unit 2 sends both, UNIT2_NAVIGATORS). TDS's GTNXi takes its own key events too, in any aircraft (its manual's
 "Interfacing with Hardware", gtn.py), as a project the Bonanza is flown with drives it; the profile sends those, which
 also cover the volume push the guide does not list, with the GTN 650's values as TDS's unit 1 and unit 2, as the guide
-gives no unit for it. PMS50's GTN takes its volume push and contextual keys by PMS50's own list of events (gtn.py).
-TDS's are the simulator's legacy GPS key events, which other avionics may take as well: Working Title's GNS does not
-(none of them is in its source or the Garmin SDK's), and that Black Square's KLN 90B and PMS50's GTN do not either is
-assumed. A control sends the inputs of every navigator its unit may hold, as each takes only its own and no two
-selections share a navigator's own input, so one profile drives whichever the tablet selected. Two controls send the
-simulator's events instead, which every selection follows: CDI (TOGGLE_GPS_DRIVES_NAV1) and TERR (GPS_OBS); the RANGE
-tilt sends the COM volume (the GNS part's, the radio's) beside the GTNs' volume. The guide lists no event for FD or for
+gives no unit for it. PMS50's GTN takes its volume push and contextual keys by PMS50's own list of events, and its
+Flight Plan page and CDI by HubHop's presets (gtn.py). TDS's are the simulator's legacy GPS key events, which other
+avionics may take as well: Working Title's GNS does not (none of them is in its source or the Garmin SDK's), and that
+Black Square's KLN 90B and PMS50's GTN do not either is assumed. A control sends the inputs of every navigator its unit
+may hold, as each takes only its own and no two selections share a navigator's own input, so one profile drives
+whichever the tablet selected. Two controls send the simulator's events instead, which every selection follows: CDI
+(TOGGLE_GPS_DRIVES_NAV1) and TERR (GPS_OBS); the RANGE tilt sends the COM volume (the GNS part's, the radio's) beside
+the GTNs' volume. The guide lists no event for FD or for
 the KFC 150's UP/DN rocker: FD is the simulator's flight director key event, and the rocker steps the reference of the
 mode as the guide describes it (below); YD is the simulator's yaw damper event, for an aircraft that has one. The GNS's
 D→ is Working Title's DirectTo_Push, as the GNS profile sends it: the guide's DRCT_Push is not among the events the GNS
@@ -194,8 +195,7 @@ UNIT2 = joined("black-square-bonanza", "Black Square Bonanza's secondary", *UNIT
                    "VNAV": "the GNS 430 has no VNAV key, and the GTN none at all"})
 # the Bonanza's VNV: its KNS 81 first, then the distances of the navigators the tablet may choose, as compose()
 # orders them (part.distances)
-_VNV_ARGS = {"distances": (_RNAV_DISTANCE, *distances(UNIT1, UNIT2)), "required": None}
-_VNV = KFC150_VNV(**_VNV_ARGS)
+_VNV = KFC150_VNV(distances=(_RNAV_DISTANCE, *distances(UNIT1, UNIT2)))
 
 
 # the lighting, as a project the Bonanza is flown with sets it: the outer ring steps the instrument lights, with the
@@ -250,17 +250,13 @@ _SET_BOTH_BARO = "16 * near sp0 l0 (>K:KOHLSMAN_SET) 2 l0 (>K:2:KOHLSMAN_SET)"
 _STD_BOTH_BARO = "1 (>K:BAROMETRIC_STD_PRESSURE) 2 (>K:BAROMETRIC_STD_PRESSURE)"
 
 
-def _baro_step(operator, steps):
-    return f"{parts.BARO} 0.3386389 / near {steps} {operator} 0.3386389 * {_SET_BOTH_BARO} {parts.FORGET_BARO}"
-
-
-def baro_steps(steps=1):
-    """BARO_UP and BARO_DN, so many steps at once (the IFR-1's BARO outer ring takes ten)"""
-    return {"BARO_UP": _baro_step("+", steps), "BARO_DN": _baro_step("-", steps)}
+def _baro_step(operator):
+    return f"{parts.BARO} 0.3386389 / near 1 {operator} 0.3386389 * {_SET_BOTH_BARO} {parts.FORGET_BARO}"
 
 
 _BOTH_ALTIMETERS = {
-    **baro_steps(),
+    "BARO_UP": _baro_step("+"),
+    "BARO_DN": _baro_step("-"),
     # on STD with none kept, STD on both again (the right-hand one may have been set apart)
     "BARO_STD": parts.std_toggle(parts.KEPT_BARO, parts.BARO, _STD_BOTH_BARO, _SET_BOTH_BARO, _STD_BOTH_BARO),
 }
@@ -270,4 +266,4 @@ _BOTH_ALTIMETERS = {
 PROFILE = compose(NAME, AUTOPILOT, parts.BENDIX_KING, UNIT1, UNIT2, rows={
     1: {**_AROUND_AUTOPILOT, "VNV": _VNV, **_LIGHTS, **_RADAR, **_AUDIO, **_ADF, **_BOTH_ALTIMETERS},
     2: _ADF,
-}, VNV_ARGS=_VNV_ARGS)
+})

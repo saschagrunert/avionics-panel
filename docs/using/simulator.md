@@ -153,9 +153,11 @@ files from `firmware/` beside `viewer/`. `python3 -m sim.page` sends `?play` to 
 MobiFlight keys each joystick by its DirectInput instance GUID (the ID Windows gives each game controller),
 not by its name or buttons, so bindings made on the vJoy devices do not attach to the panel. When the panel
 is plugged in, MobiFlight lists the vJoy devices of the profile as missing: bind them to the panel's devices
-under Extras, Controller Bindings, vJoy device 1 (128 buttons) to the panel's device 1 and device 2 to device
-2, then save the profile. Every binding keeps its button number, so nothing else changes. Both of the panel's
-devices are named "Avionics Panel"; [Mapping](mapping.md#two-joysticks) says how to tell them apart.
+under Extras, Controller Bindings, vJoy device 1 (128 buttons) to one and device 2 to the other. Both of the
+panel's devices are named "Avionics Panel", and the dialog does not show which is device 1, so check with the
+heading bug before you save the profile ([Mapping](mapping.md#generated-profiles), step 4): if it does not
+move, open the profile again without saving and bind them the other way. Every binding keeps its button
+number, so nothing else changes.
 
 ## Linux
 

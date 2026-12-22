@@ -195,7 +195,7 @@ def alone(autopilot, distances):
     return SimpleNamespace(**{**vars(autopilot), "DEVICE": device})
 
 
-def compose(name, *parts, rows=None, **extra):
+def compose(name, *parts, rows=None, reasons=None, **extra):
     """The profile of these parts, one of each kind and navigators for both units: NAME, DEVICE and UNMAPPED
     (families/__init__.py), PARTS (their kinds and keys, as "cockpit-g1000"), PIECES (the parts themselves) and
     extra's attributes. No two parts cover a button: part() holds each part to its kind's scope, and the scopes do not
@@ -203,9 +203,8 @@ def compose(name, *parts, rows=None, **extra):
     lights. An autopilot whose VNV reads the navigator's distance (its VNV: the code of distances= and required=, for
     VNV and SHIFT, VNV alike) gets the distances the navigators give (DISTANCES), unit 1's first, then the sim's GPS
     WP DISTANCE if none gave it, and the REQUIRED_VS of the first navigator with one, unit 1's first: no profile reads
-    a variable of a navigator it lacks, which another aircraft of the session may have left. VNV_ARGS keeps those
-    ({"distances": …, "required": …}, None without such a VNV) for the IFR-1's recalculation (parts.follow()); a
-    profile that gives its VNV row itself gives its VNV_ARGS too."""
+    a variable of a navigator it lacks, which another aircraft of the session may have left. reasons ({device: {button:
+    reason}}) replace the parts' for buttons that neither they nor rows map, as an autopilot of the aircraft's own."""
     if unknown := sorted(k for k in extra if not k.isupper()):     # an attribute is upper case; a keyword is not
         raise TypeError(f"compose() takes no keyword {', '.join(unknown)}: an attribute's name is upper case")
     kinds = [p.KIND for p in parts]
@@ -218,16 +217,17 @@ def compose(name, *parts, rows=None, **extra):
         for d in (1, 2):
             device[d].update(p.DEVICE[d])
             rest[d].update(p.UNMAPPED[d])
-    vnv_args = None
     if vnv := next((p.VNV for p in parts if p.VNV), None):
         navigators = sorted((p for p in parts if p.KIND == "navigator"), key=lambda p: p.UNITS)
         required = next((p.REQUIRED_VS for p in navigators if p.REQUIRED_VS), None)
-        vnv_args = {"distances": distances(*navigators), "required": required}
-        device = with_vnv(device, vnv(**vnv_args))
-    extra = {"VNV_ARGS": vnv_args, **extra}
+        device = with_vnv(device, vnv(distances=distances(*navigators), required=required))
     for d in (1, 2):
         for button, entry in (rows or {}).get(d, {}).items():
             rest[d].pop(button, None)
             device[d][button] = entry
+        own = (reasons or {}).get(d, {})
+        if mapped := sorted(set(own) - set(rest[d])):
+            raise ValueError(f"{name}: {mapped} not unmapped on device {d}, not for a reason")
+        rest[d].update(own)
     return SimpleNamespace(NAME=name, DEVICE=device, UNMAPPED=rest, PARTS=tuple(f"{p.KIND}-{p.KEY}" for p in parts),
                            PIECES=parts, **extra)
