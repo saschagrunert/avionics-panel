@@ -84,6 +84,15 @@ jobs:
             echo "::error::build.sh changed, added or removed outputs: run it and commit the result"
             exit 1
           fi
+      # The tests also pass outside a git checkout, on the files of a release's source code or GitHub's Download
+      # ZIP: git archive fills in firmware/version.py there. The two that start the gen shell run in build.sh alone.
+      - name: Tests on a git archive
+        run: |
+          mkdir "$RUNNER_TEMP/archive"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/archive"
+          cd "$RUNNER_TEMP/archive"
+          nix-shell -I "nixpkgs=$(nix-instantiate --eval nix/nixpkgs.nix | tr -d '"')" nix/shells.nix -A firmware \
+            --run "pytest --ignore=tests/test_checkers.py --ignore=tests/test_production.py"
       # The firmware tests' coverage (coverage.xml from build.sh, and nothing else) goes to Codecov, with the
       # CODECOV_TOKEN secret (Dependabot's pull requests read the Dependabot secret of that name). A failed or
       # stalled upload does not fail the build (continue-on-error), while fail_ci_if_error keeps the action
@@ -261,6 +270,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read # checkout
+    # The artifact's name, one per attempt: deploy-pages sees the artifacts of all attempts of the run and fails
+    # when two have the name it looks for. A re-run of the deploy alone gets the name of the attempt that packed.
+    outputs:
+      artifact: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -285,7 +298,10 @@ jobs:
           cp firmware/panel.py firmware/buttonmap.py firmware/version.py viewer/firmware/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: viewer
+          # as long as the run's other artifacts, for a later re-run of the deploy alone
+          retention-days: 7
   pages-deploy:
     name: deploy to Pages
     needs: pages-pack
@@ -323,6 +339,8 @@ jobs:
       - id: deployment
         if: steps.tip.outputs.current == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.pages-pack.outputs.artifact }}
   # Only this job and rolling may write to the releases, this one only to the release that started the run. Both
   # wait for the build, the Windows tests, the files and the zip's run on Windows.
   release:

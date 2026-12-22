@@ -1469,7 +1469,7 @@ def test_the_timing_follows_the_poll_the_frames_and_the_scan():
     assert P.PRESS_MS == P.GAP_MS == P.POLL_MS + 3 * HID_FRAME_MS
     assert P.BOUNCE_MS * 2 == P.KEY_SCAN_MS * 3
     assert P.SHIFT_WARN_MS % (2 * P.SHIFT_PULSE_MS) == 0 and 0 < P.SHIFT_WARN_MS < min(P.ARM_MS, P.SESSION_MS)
-    assert (P.ARM_MS, P.SESSION_MS) == (3000, 5000)        # as the docs give them
+    assert (P.ARM_MS, P.SESSION_MS, P.FAST_MS) == (3000, 5000, 60)        # as the docs give them
 
 
 def test_reversing_a_knob_drops_the_queued_steps():

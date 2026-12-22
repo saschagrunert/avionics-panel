@@ -1,4 +1,4 @@
-"""Body for the Avionics Panel rev 1, exact solid (OpenCascade) -> STEP + STL for JLC3DP.
+"""Body for the Avionics Panel rev 1, exact solid (OpenCascade) -> STEP for JLC3DP, STL for viewing.
 
 The 6 degree wedge is part of the body, so no wedge feet are needed; four flat silicone feet only stop it
 sliding; they go on four flat pads. The wedge is hollow from below: a 2 mm floor under the PCB, ribs down to
@@ -85,7 +85,7 @@ HOLLOW_H_MIN = 1.0
 # One post backs the board between key columns 4 and 5, midway between rows 1 and 2 (counted from 0, as in
 # board.py). Its place and size are set by what hangs under the board round it: the leads of the keys K14, K15,
 # K24 and K25 (their pads 5.5 mm from its axis) and the pull-up R_PU5 (its body 4.55 mm from the axis), each of
-# which may come 1.84 mm closer at the worst offsets (check_fit.py): 0.275 mm west of the midpoint between the
+# which comes closer by the offsets check_fit.py's body post row adds up: 0.275 mm west of the midpoint between the
 # columns, towards K14 and K24 and away from R_PU5. It ends stack.SUPPORT_SHORT under the PCB, so the MJF tolerance
 # cannot bow the board up towards the light pipes.
 SUPPORTS = [(round((B.COLS[4] + B.COLS[5]) / 2 - 0.275, 3), (B.ROWS[1] + B.ROWS[2]) / 2)]

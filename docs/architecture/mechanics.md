@@ -270,11 +270,11 @@ marked (RSS) passes or fails on that margin, and its last column gives the bound
 with those errors added linearly ([RSS rows](#rss-rows)). "Plate low" and "Plate high" are the two groups the
 boss height sits between. Margins of 0.05 mm or less are bold; a margin in percent is a share.
 
-The rows measure the files that are ordered: the knob, light pipe and body STEP files, the body's STL (which
-must be a mesh of its STEP, vertex for vertex and as many triangles) and the cap zips (every set with the same
-texture, every legend in its cell, and each single-cap zip its set's cap, UVs, material and cell). The plate
-and its marking are measured as `make_plate_step.py` and `make_plate_art.py` build them, and each of those
-reads its file back and fails unless it holds the same: the STEP face for face, the DXF vertex for vertex.
+The rows measure the files that are ordered: the knob, light pipe and body STEP files and the cap zips (every
+set with the same texture, every legend in its cell, and each single-cap zip its set's cap, UVs, material and
+cell). The plate and its marking are measured as `make_plate_step.py` and `make_plate_art.py` build them, and
+each of those reads its file back and fails unless it holds the same: the STEP face for face, the DXF vertex for
+vertex.
 `tests/test_production.py` compares the files in `production/` with each other, with readers of its own: the
 mounting holes, the keys, the encoders, RANGE and the lights across the drill files, the CPL, Edge_Cuts, the
 plate STEP and DXF and the body STEP.

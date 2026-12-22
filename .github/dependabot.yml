@@ -28,8 +28,10 @@ updates:
     # Proposes the nixpkgs-unstable state of a week ago or older, like the actions.
     cooldown:
       default-days: 7
-  # pytest and its dependencies for the Windows tests (build.yml), one pull request for them all
-  - package-ecosystem: pip
+  # pytest and its dependencies for the Windows tests (build.yml), one pull request for them all. uv compiles
+  # requirements-windows.txt with the options in its header: --universal keeps colorama, which pytest needs on Windows
+  # only. The pip ecosystem would compile it with pip-compile on Linux, which leaves colorama out.
+  - package-ecosystem: uv
     directory: /.github
     schedule:
       interval: monthly

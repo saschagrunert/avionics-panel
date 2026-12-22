@@ -317,7 +317,8 @@ The placement keeps these rules:
   bottom copper. The router keeps out of the whole body on the bottom; `check.py` checks it on the Gerbers.
 - Fiducials: three bare copper dots on the bottom for JLCPCB's placement machines, 1 mm across in 2 mm mask
   openings, 8.5 mm in from three corners of the board (`board.FIDUCIALS`). They have no net and no paste, and
-  no bottom copper lies within 2.6 mm of a centre.
+  the router keeps all other copper on the bottom out of the openings; past them a trace may run by under the
+  solder mask.
 
 The legend:
 

@@ -691,6 +691,18 @@ def test_a_host_back_by_itself_ends_the_wake_back_off():
     assert any(t > back and pressed(r, 1, "AP") for t, r in taken(hw))
 
 
+def test_a_host_back_by_itself_lets_steps_ask_for_it_again():
+    # a request the host refuses, then the host resumes on its own; later it suspends again in the middle of
+    # three FMS inner detents, now letting the panel wake it: the steps still to play out ask it to resume, so
+    # all three reach the PC and the last one is released
+    def sleep_again(hw):
+        hw.suspend, hw.wakeup = (6030, 10**6), True
+    hw = hardware({**tap("AP", 500), 5000: [sleep_again], 6000: [step(5, 3)]})
+    hw.suspend, hw.wakeup = (100, 4000), False
+    hw.run(12000)
+    assert downs(hw) == ["FMS_INNER_CW"] * 3 and received(hw, 1)[-1] == ZERO[1]
+
+
 def test_a_turn_before_a_tap_while_suspended_comes_first():
     # FMS inner turned one detent while the host has the bus suspended, then ENT tapped during the wake
     # request's wait: the detent goes to the PC first, as it was made
@@ -1459,6 +1471,13 @@ def test_key_scan_outlasts_switch_bounce():
     for pad in (hw.matrix, hw.direct):
         assert pad.interval * 1000 == P.KEY_SCAN_MS and pad.debounce_threshold == 1
         assert pad.interval * 1000 >= SWITCH_BOUNCE_MS
+
+
+def test_each_keypads_queue_holds_the_events_of_the_longest_wait():
+    # MAX_EVENTS for the keys and for the FREQ push, which is a keypad of its own (firmware.md, Keys and switch
+    # bounce)
+    hw = hardware().run(5)
+    assert [pad.events.max_events for pad in (hw.matrix, hw.direct)] == [hw.code["MAX_EVENTS"]] * 2
 
 
 # ---------------- keyboard mode ----------------
