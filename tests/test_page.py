@@ -135,10 +135,12 @@ def test_the_page_gets_the_programs_numbers_with_hello(page):
     hello = Stream(page).hello
     assert {k: v for k, v in hello.items() if k not in ("client", "inputs")} == {
         "build": sim.page.build(), "version": sim.page.version(), "legend": None, "detents": DETENTS,
-        "turn_max": TURN_MAX, "acts_max": sim.page.ACTS_MAX, "beat_ms": 1000}
+        "turn_max": TURN_MAX, "acts_max": sim.page.ACTS_MAX, "wait_max": sim.page.WAIT_MAX_MS, "beat_ms": 1000}
     assert all(re.search(rf"\b{key}\b", viewer("sim.js")) for key in hello)
     assert DETENTS == load("_page_stack", "mech/stack.py").ENC_DETENTS     # a turn of the knob, as built
     assert 2 * sim.page.BEAT_S < sim.page.LEASE_S                          # a beat may be lost
+    # a request is given up after two beats: what the page was given to do meanwhile keeps its times
+    assert sim.page.WAIT_MAX_MS == 2 * 1000 * sim.page.BEAT_S and "2 * BEAT_MS" in viewer("sim.js")
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -211,10 +213,11 @@ def test_the_version_names_the_commit_of_a_releases_files(tmp_path):
 
 def test_the_page_asks_for_nothing_that_older_tablets_lack():
     # the newest a script of the page could take for granted: AbortSignal.timeout (Safari 16, Chrome 103), without
-    # which no request of the page leaves, and the operators ||=, &&= and ??= (Safari 14, Chrome 85) and ?. and ??
-    # (Safari 13.1, Chrome 80), each a syntax error there that stops the whole script
+    # which no request of the page leaves, .at() of an array (Safari 15.4, Chrome 92), and the operators ||=, &&= and
+    # ??= (Safari 14, Chrome 85) and ?. and ?? (Safari 13.1, Chrome 80), each a syntax error there that stops the
+    # whole script
     scripts = viewer("sim.js") + viewer("index.html") + viewer("play.js")
-    assert not re.findall(r"AbortSignal\.timeout\(|\?\.(?!\d)|\?\?|\|\|=|&&=", scripts)
+    assert not re.findall(r"AbortSignal\.timeout\(|\.at\(|\?\.(?!\d)|\?\?|\|\|=|&&=", scripts)
 
 
 def test_the_focus_ring_stands_out_and_the_view_has_a_name():
@@ -362,6 +365,59 @@ def test_keys_and_knobs_reach_the_reports_and_the_lights(page):
     post(page, "press COM_SWAP", stream.client)
     stream.until(pressed(2, "COM_SWAP"))
     stream.close()
+
+
+def test_actions_that_come_late_together_run_as_they_were_made(page):
+    # taps and turns made one after another that one request brings, as after a network stall: with the page's waits
+    # between them they do what they do one by one, not a chord, and a turn after a push comes after it
+    stream = Stream(page)
+    stream.until(lambda s: s["buttons"].keys() == {"1", "2"})
+
+    def sent(*lines):
+        del page.sent[:]
+        assert post(page, "\nwait 100\n".join(lines), stream.client) == 204
+        assert page.live.idle(TIMEOUT_S)
+        return [(device, *names) for device, names in page.sent if names]
+    assert sent("press FREQ_PUSH", "release FREQ_PUSH", "turn FREQ_INNER 1") == [(1, "FREQ_PUSH"), (1, "NAV_KHZ_UP")]
+    assert sent("press COM_SWAP", "release COM_SWAP", "turn FMS_INNER 1") == [(1, "COM_SWAP"), (1, "FMS_INNER_CW")]
+    # SHIFT, then HOME: unit 2, whose COM swap is on device 2
+    assert sent("press SHIFT", "release SHIFT", "press HOME", "release HOME", "press COM_SWAP",
+                "release COM_SWAP") == [(2, "COM_SWAP")]
+    # the two switches of a RANGE tilt come without a wait, and are one tilt
+    assert sent("press RANGE_COM\npress RANGE_A", "release RANGE_A\nrelease RANGE_COM") == [(1, "PAN_UP")]
+    stream.close()
+
+
+def test_a_pages_waits_count_from_its_own_actions():
+    # one page holds FREQ for 700 ms while another turns a knob: a push still, not a hold (FREQ_HOLD_MS, back to COM)
+    with serve(speed=1) as page:               # (the requests come within the 300 ms between)
+        stream, other = Stream(page), Stream(page)
+        stream.until(lambda s: s["buttons"].keys() == {"1", "2"})
+        assert post(page, "press FREQ_PUSH", stream.client) == 204
+        assert post(page, "\nwait 200\n".join(["turn ALTHDG_INNER 1"] * 4), other.client) == 204
+        assert post(page, "wait 700\nrelease FREQ_PUSH", stream.client) == 204
+        assert page.live.idle(TIMEOUT_S) and page.state()["freq"] == "NAV"
+        assert set(page.live.last) == {stream.client, other.client}
+        for client in (stream.client, other.client):         # and nothing is kept of a page that has gone
+            page.disconnect(client)
+        assert page.live.idle(TIMEOUT_S) and page.live.last == {}
+        stream.close()
+        other.close()
+
+
+def test_waits_keep_the_panel_only_so_far_behind(page):
+    # however many a page sends, in however many requests (here 640 s of them): what follows, also what lets go of
+    # the switches of a page that has gone, still runs WAIT_MAX_MS later at most
+    stream, other = Stream(page), Stream(page)
+    assert post(page, "press AP", stream.client) == 204
+    for watch in (stream, other):
+        watch.until(pressed(1, "AP"))
+    for _ in range(5):
+        body = f"wait {sim.page.WAIT_MAX_MS}\n" * sim.page.ACTS_MAX
+        assert post(page, body, stream.client) == 204
+    stream.close()
+    other.until(lambda s: not s["buttons"]["1"])
+    other.close()
 
 
 def test_a_light_that_is_on_as_code_py_reloads_reads_as_off():
@@ -542,7 +598,8 @@ def test_wrong_actions_are_refused_and_none_runs(page):
     stream = Stream(page)
     for body in ("press AP\ntap AP", "press AP1", "turn FREQ_INNER 1 0", "turn FREQ_INNER x", "release",
                  "turn FREQ_INNER 31", "press AP\nturn FREQ_INNER -31", "turn FREQ_INNER --3",
-                 "turn FREQ_INNER 1\n" * (sim.page.ACTS_MAX + 1)):
+                 "turn FREQ_INNER 1\n" * (sim.page.ACTS_MAX + 1), "press AP\n" + "wait 1\n" * sim.page.ACTS_MAX,
+                 "press AP\nwait -1", f"press AP\nwait {sim.page.WAIT_MAX_MS + 1}", "press AP\nwait"):
         assert post(page, body, stream.client) == 400
     assert post(page, "press AP") == 400                       # no client
     with socket.create_connection(page.server_address[:2], TIMEOUT_S) as sock:   # chunked: not an empty heartbeat

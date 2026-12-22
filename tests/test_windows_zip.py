@@ -115,6 +115,28 @@ def test_files_not_committed_mark_the_stamp_dirty(monkeypatch):
     assert make_zip.substitute(b'V = "$Format:%cs, %h$"') == f'V = "{make_zip.log("%cs, %h")}-dirty"'.encode()
 
 
+def test_a_change_to_any_file_that_goes_in_marks_it(tmp_path, monkeypatch):
+    # in a repository of its own: the batch files and README.txt go in too, a firmware test does not
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                        *args], cwd=tmp_path, check=True, capture_output=True)
+    packed = ["LICENSE", "firmware/version.py", "sim/page.py", *(f"windows/{name}" for name in make_zip.WINDOWS)]
+    for name in [*packed, "firmware/test_panel.py"]:
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("a\n")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "a")
+    monkeypatch.setattr(make_zip, "ROOT", str(tmp_path))
+    assert not make_zip.changed()
+    (tmp_path / "firmware" / "test_panel.py").write_text("b\n")
+    assert not make_zip.changed()
+    for name in packed:
+        (tmp_path / name).write_text("b\n")
+        assert make_zip.changed(), name
+        (tmp_path / name).write_text("a\n")
+
+
 def test_a_package_with_another_hash_is_refused(tmp_path):
     path = tmp_path / "python.zip"
     path.write_bytes(embeddable())

@@ -135,7 +135,7 @@ def run_play(start, end, paced=False):
         while events and events[0][0] <= ms:
             p.act(events.pop(0)[1], ms)
             acted = True
-        if out := p.step(ms):
+        while out := p.step(ms):
             states.append((ms, json.loads(out)))
         if not paced:
             ms += 1
@@ -286,8 +286,8 @@ def test_its_names_and_numbers_are_the_simulators():
     geometry = json.loads(text[text.index("{"):text.rindex("}") + 1])
     p = play.Play(json.dumps(geometry["key_legends"]), json.dumps(list(geometry["knobs"])))
     assert p.inputs == sim.page.inputs()
-    assert json.loads(p.hello()) == {"client": "browser", "build": None, "version": None, "inputs": p.inputs,
-                                     "legend": None, "detents": DETENTS, "turn_max": TURN_MAX}
+    assert json.loads(p.hello()) == {"client": "browser", "build": None, "version": sim.page.VERSION,
+                                     "inputs": p.inputs, "legend": None, "detents": DETENTS, "turn_max": TURN_MAX}
 
 
 def test_a_click_holds_a_key_for_press_min_ms():
@@ -308,10 +308,21 @@ def test_a_page_that_goes_lets_go_and_a_new_hello_gives_the_state_again():
     p.step(100)
     assert p.down == {"ENT", "UP"} and p.held == {"ENT", "UP"}
     p.close(100)
-    p.step(400)
+    while p.step(400):
+        pass
     assert p.down == set() and p.held == set() and p.step(500) == ""
     p.hello()
     assert json.loads(p.step(500))["buttons"] == {"1": [], "2": []}
+
+
+def test_a_late_step_shows_a_pulse_and_its_end():
+    # a page too busy to step for longer than a detent's pulse: the button goes down and up, a state each
+    p = play.Play()
+    p.act("turn FREQ_INNER 1", 0)
+    seen = []
+    while out := p.step(250):
+        seen.append(json.loads(out)["buttons"]["1"])
+    assert seen[-2:] == [["COM_KHZ_UP"], []] and p.t + play.PASS_MS > 250
 
 
 def test_wrong_actions_are_refused():

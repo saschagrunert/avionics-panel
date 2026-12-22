@@ -6,7 +6,7 @@ compare it with code.py on the simulator's stand-ins).
     play = Play(legends, knobs)     # geometry.js's key_legends and knob names, as JSON
     play.hello()                    # what sim.page's stream says first (JSON)
     play.act("press AP", t)         # an action of the page, as sim.page's act takes it, at the page's ms t
-    play.step(t)                    # the loop passes up to ms t: the new state (JSON), or "" if nothing changed
+    play.step(t)                    # the loop passes up to ms t or the next change: its state (JSON), or "" at t
     play.idle()                     # whether nothing changes before the next input: play.js steps less often then
     play.close(t)                   # the page has gone: everything it holds goes up
 
@@ -127,14 +127,16 @@ class Play:
             self.act("release " + name, t)
 
     def step(self, t):
-        """The loop passes up to ms t, PASS_MS apart, then the state if it changed since the last one given, else
-        \"\". An error in any of it, the lights and reports included, restarts the panel, as code.py's handler
-        reloads code.py (here at once, not after 2 s), and the new panel's state names it; an error in that state
-        too goes to the caller."""
+        """The loop passes up to ms t, PASS_MS apart, or up to the first that changes the state, which it gives: call
+        it again until it gives \"\", so a late step shows a knob's pulse and its end too. An error in any of it, the
+        lights and reports included, restarts the panel, as code.py's handler reloads code.py (here at once, not
+        after 2 s), and the new panel's state names it; an error in that state too goes to the caller."""
         try:
             while self.t + PASS_MS <= t:
                 self.t += PASS_MS
                 self._pass(self.t)
+                if out := self._state():
+                    return out
             return self._state()
         except Exception as e:       # code.py's handler: everything up, and the panel starts again
             self.fault = f"{type(e).__name__}: {e}"
