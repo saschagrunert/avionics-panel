@@ -149,9 +149,8 @@ MASK_GROW, MASK_DAM = 0.035, 0.13
 VIA_PAD_CLEAR = MASK_DAM + MASK_GROW
 # Fiducials for JLCPCB's placement machines, on the bottom with the SMD parts: bare copper dots FID_D across in
 # mask openings FID_OPEN across (JLCPCB: 1 mm, the opening twice that), no net, no paste. Three of them, in three
-# corners, each at least 3.35 mm from the board edge with its opening (JLCPCB) and clear of the body's bosses, in
-# spots with no bottom copper within 2.6 mm of the centre. The router keeps all copper out of the openings
-# (route.keepouts()).
+# corners, each at least 3.35 mm from the board edge with its opening (JLCPCB) and clear of the body's bosses.
+# The router keeps all other bottom copper out of the openings (route.keepouts()); traces may pass them under the mask.
 FID_D, FID_OPEN = 1.0, 2.0
 FIDUCIALS = [(8.5, 8.5), (W - 8.5, 8.5), (W - 8.5, H - 8.5)]
 

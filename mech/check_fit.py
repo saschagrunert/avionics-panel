@@ -806,7 +806,7 @@ def body_measures(tri):
     top `post_top` and how far its axis is off its place `post_off`, and the flat pad round each foot `pad` (radius
     on the bottom plane before it steps into the hollow). The cavity over the board `cavity` (along, across), the
     floor's top `floor` (least and most), the plug opening's bottom `opening`, the screw holes `holes` (least and
-    most diameter) and the BOOT hole `boot`."""
+    most diameter), the BOOT hole `boot` and how far its axis is off its place `boot_off`."""
     z = (MM.Z_FLOOR_TOP + S.SEAT_Z) / 2                 # in the PCB room, below the counterbore seats
     up, down = np.array([0.0, 0.0, 1.0]), np.array([0.0, 0.0, -1.0])
     ex, ey = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
@@ -882,13 +882,15 @@ def body_measures(tri):
     zh = (S.SEAT_Z - S.PCB_T) / 2
     holes = [max(across(near(tri, mx, my, 10.0), (mx, my, zh), d)[0] for d in TURN) for mx, my in B.MOUNTS]
     tri_b = near(tri, *B.BOOT, 10.0)
-    boot = max(across(tri_b, (*B.BOOT, MM.Z_FLOOR_TOP - 1.0), d)[0] for d in TURN)
+    boot_c = (*B.BOOT, MM.Z_FLOOR_TOP - 1.0)
+    boot = max(across(tri_b, boot_c, d)[0] for d in TURN)
+    boot_off = math.hypot(*(across(tri_b, boot_c, d)[1] for d in (ex, ey)))
     return dict(cb=(min(cb), max(cb)), wall=min(wall), seat_t=min(seat_t), seat_z=(min(seat_z), max(seat_z)),
                 bar=bar, bar_wall=bar_wall, wall_top=(min(tops), max(tops)),
                 slot=(min(widths), max(widths), is_open, max(abs(b - a) / 2 for a, b in sides)), post_top=posts,
                 post_off=max(post_off),
                 pad=min(pads), cavity=cavity, floor=(min(floor), max(floor)), opening=opening,
-                holes=(min(holes), max(holes)), boot=boot)
+                holes=(min(holes), max(holes)), boot=boot, boot_off=boot_off)
 
 
 def plate_measures(tri):
@@ -2469,12 +2471,13 @@ def body_fits(fv):
          (0.01 - max(*(abs(v - MM.USB_OPEN["w"]) for v in bm["slot"][:2]), bm["slot"][3])) if bm["slot"][2] else -1.0),
         (f"body as built: cavity {bm['cavity'][0]:.2f} x {bm['cavity'][1]:.2f}, floor top at {bm['floor'][0]:.2f} to "
          f"{bm['floor'][1]:.2f}, plug opening's bottom at {bm['opening']:.2f}, screw holes Ø{bm['holes'][0]:.2f} to "
-         f"Ø{bm['holes'][1]:.2f} (all five), BOOT hole Ø{bm['boot']:.2f} (measured on the body) are the stack's "
-         f"({cav_want[0]:g} x {cav_want[1]:g}, {MM.Z_FLOOR_TOP:.2f}, {open_bot:.2f}, Ø{2 * MM.SCREW_CLEAR:g}, "
-         f"Ø{MM.BOOT_HOLE:g})",
+         f"Ø{bm['holes'][1]:.2f} (all five), BOOT hole Ø{bm['boot']:.2f}, {bm['boot_off']:.3f} off its place "
+         f"(measured on the body) are the stack's ({cav_want[0]:g} x {cav_want[1]:g}, {MM.Z_FLOOR_TOP:.2f}, "
+         f"{open_bot:.2f}, Ø{2 * MM.SCREW_CLEAR:g}, Ø{MM.BOOT_HOLE:g})",
          0.01 - max(*(abs(v - w) for v, w in zip(bm["cavity"], cav_want, strict=True)),
                     *(abs(v - MM.Z_FLOOR_TOP) for v in bm["floor"]), abs(bm["opening"] - open_bot),
-                    *(abs(v - 2 * MM.SCREW_CLEAR) for v in bm["holes"]), abs(bm["boot"] - MM.BOOT_HOLE))),
+                    *(abs(v - 2 * MM.SCREW_CLEAR) for v in bm["holes"]), abs(bm["boot"] - MM.BOOT_HOLE),
+                    bm["boot_off"])),
         (f"the {sc['hex']:g} mm hex key's tip ({hex_d:.2f} across its corners) reaches the BOOT pads through the BOOT "
          f"hole (Ø{bm['boot']:.2f} measured, MJF -{pt['body_hole']} radial): the body {offset:.2f} off its screws, the "
          f"board {off:.2f} off them and the hole {mjf(boot_at):.1f} off its place (MJF), RSS {boot_off:.2f}",
@@ -2639,7 +2642,7 @@ def light_pipe_fits(fv):
 
 def clearances(plate, outer, inner, range_knob, knobs):
     """clearances that must stay positive, with the inner knob pushed down; each one can fail. Measured where a
-    row says so: on the plate and knob solids, the light pipe part, the body STL and STEP and the cap zips. knobs:
+    row says so: on the plate and knob solids, the light pipe part, the body STEP and the cap zips. knobs:
     the mesh of every knob make_knobs.py writes, {(FLUTES name, the bore's number): mesh}."""
     fv = fit_values(plate, outer, inner, range_knob, knobs)
     groups = (knob_fits, control_fits, plate_fits, cap_fits, boss_fits, body_fits,

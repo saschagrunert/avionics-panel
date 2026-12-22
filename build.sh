@@ -83,14 +83,15 @@ section() {
   job "$@" >"$LOGS/$i.log" 2>&1
 }
 # Which generator reads which output: check_fit.py reads the knobs and the light pipes (make_knobs.py), the caps
-# and the single caps (make_caps.py) and the body's STL and STEP (make_mech.py), builds the plate and the plate's
+# and the single caps (make_caps.py) and the body's STEP (make_mech.py), builds the plate and the plate's
 # legends itself (it imports their generators; make_plate_step.py and make_plate_art.py read their STEP and DXF
 # back against what they built) and writes the fits table of docs/architecture/mechanics.md; check.py reads the
 # Gerbers (make.py) and the BOM and CPL (make_bom.py). Each runs in the section of the files it reads; no other
 # generator reads another one's files.
-# the tests, with their coverage of what .coveragerc names, as a table and as coverage.xml (CI sends it to Codecov)
+# BUTTONS.md, which the tests read, and KEYS.md, then the tests, with their coverage of what .coveragerc names, as a
+# table and as coverage.xml (CI sends it to Codecov)
 section "firmware" nix-shell "$SHELLS" -A firmware \
-  --run "pytest -v --cov --cov-report=term-missing --cov-report=xml && cd firmware && python3 make_buttons.py >BUTTONS.md && python3 make_keys.py >KEYS.md"
+  --run "(cd firmware && python3 make_buttons.py >BUTTONS.md && python3 make_keys.py >KEYS.md) && pytest -v --cov --cov-report=term-missing --cov-report=xml"
 section "board" gen pcb "$BOARD"
 section "plate artwork" gen mech "python3 make_plate_art.py && rsvg-convert -w 2400 avionics-panel-rev1-plate-preview.svg -o avionics-panel-rev1-plate-preview.png"
 section "knobs, light pipes, caps, body, fits" occ mech \

@@ -15,11 +15,11 @@ hole's keep-out and on a body on another; mech/check_fit.py on a row whose margi
 zero, unless the row is marked MEETS), and it prints a row's bounded worst case beside its RSS margin, passing on
 the RSS one; on a tap drill of another depth than the stack's, on bare copper under a body boss, on a cap legend
 missing or ink on a cap without one, a set's texture or a single cap off its set (its shape, UVs, zip, material or
-tile), and its plate and body measures on a light hole moved and the walls raised; the read-backs of the plate's
-STEP and DXF on a hole, a vertex, a polygon or a layer's order changed and on DXF groups the writer does not write;
-occ_util.face_diff on a face of another type, area or centroid and on a face twice. They need the generators'
-packages (numpy, shapely, OpenCascade), which the gen shell of nix/shells.nix has and the test shell does not, so
-each case runs there, through nix-shell; without nix-shell these tests skip."""
+tile), and its plate and body measures on a light hole moved, the walls raised and the BOOT hole moved; the read-backs
+of the plate's STEP and DXF on a hole, a vertex, a polygon or a layer's order changed and on DXF groups the writer does
+not write; occ_util.face_diff on a face of another type, area or centroid and on a face twice. They need the
+generators' packages (numpy, shapely, OpenCascade), which the gen shell of nix/shells.nix has and the test shell does
+not, so each case runs there, through nix-shell; without nix-shell these tests skip."""
 import os
 import re
 import shlex
@@ -863,6 +863,31 @@ print("RESULT wall tops", [f"{v - top:.3f}" for v in bm["wall_top"]], "seats",
 '''
     assert gen("mech", code) == ["lights off {'SHIFT': 0.3, 'UNIT': 0.0, 'FREQ': 0.0} CUT holes off 0.3",
                                  "wall tops ['0.200', '0.200'] seats ['0.000', '0.000']"]
+
+
+def test_check_fit_py_fails_on_a_boot_hole_moved():
+    # body_measures() on the mesh of the body in production/, as above, with the BOOT hole as it is and moved in x or
+    # y, and body_fits()' row of the body as built on them; it reads none of the other fit values, so they are zero
+    code = f"PROD = {os.path.join(ROOT, 'production')!r}" + '''
+from pathlib import Path
+import types, numpy as np, check_fit as C, board as B, make_mech as MM, stack as S
+C.HERE = Path(PROD)
+body = C.body_triangles()
+wall = np.abs(np.hypot(*(body[:, :, :2] - B.BOOT).transpose(2, 0, 1)) - MM.BOOT_HOLE / 2) < 0.01
+names = ("cav_w_tol cav cav_len pcb_len board bx1 bx0 by1 by0 mid_x mid_y seat_tol hex_d offset off boot_at boot_off "
+         "boot_sum").split()
+fv = dict.fromkeys(names, 0.0) | dict(pads=B.build(), pt=S.POS_TOL, sc=S.SCREW,
+                                      cav_want=(B.W + 2 * MM.CLEAR, B.H + 2 * MM.CLEAR),
+                                      open_bot=MM.USB_OPEN["z"] - MM.USB_OPEN["h"] / 2)
+for dx, dy in ((0.0, 0.0), (0.3, 0.0), (0.0, -2.0)):
+    tri = body.copy()
+    tri[wall] += (dx, dy, 0.0)
+    bm = C.body_measures(tri)
+    rows = C.body_fits(types.SimpleNamespace(**fv, bm=bm))
+    print("RESULT", f"{bm['boot']:.2f} {bm['boot_off']:.2f}",
+          next(r for r in rows if r[0].startswith("body as built: cavity"))[1] > 0)
+'''
+    assert gen("mech", code) == ["6.10 0.00 True", "6.10 0.30 False", "6.10 2.00 False"]
 
 
 def test_the_read_backs_fail_on_a_written_file_changed(tmp_path):
